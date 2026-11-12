@@ -183,7 +183,7 @@ if __name__ == "__main__":
     picam2 = Picamera2()
     picam2.configure(picam2.create_video_configuration(
         main={"size": RESOLUTION, "format": "RGB888"}))
-    picam2.set_controls("AfMode":2})
+    picam2.set_controls({"AfMode":2})
     picam2.start()
 
     actuator = LinearActuator(ENA_PIN, IN1_PIN, IN2_PIN)
