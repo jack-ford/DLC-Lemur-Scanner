@@ -9,6 +9,7 @@ import io
 import socketserver
 from http import server
 from threading import Condition
+from libcamera import Transform
 
 from picamera2 import Picamera2
 from picamera2.encoders import MJPEGEncoder
@@ -75,7 +76,8 @@ class StreamingServer(socketserver.ThreadingMixIn, server.HTTPServer):
 
 
 picam2 = Picamera2()
-picam2.configure(picam2.create_video_configuration(main={"size": RESOLUTION}))
+config = picam2.create_video_configuration(main={"size": RESOLUTION}, transform=Transform(hflip=0, vflip=1))                  
+picam2.configure(config)
 picam2.set_controls({"AfMode": 2})
 
 output = StreamingOutput()
