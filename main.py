@@ -23,14 +23,28 @@ IN2_PIN = 16           # direction B       -> GPIO23
 ACTUATOR_SPEED = 1.0
 STROKE_TIME = 1.3
 
+SCALE = 2          # upscale so digits are ~30-40 px tall
+PAD = 20           # white border so text never touches the edge
+OCR_CONFIG = "--oem 1 --psm 7 -c tessedit_char_whitelist=0123456789"
+
 PAGE = b"""<html><head><title>Pi OCR</title></head>
-<body style="margin:0;background:#000;display:flex;justify-content:center">
+<body style="margin:0;background:#000;color:#ccc;font-family:sans-serif;
+             display:flex;flex-direction:column;align-items:center;gap:8px">
+<div>Camera</div>
 <img src="/stream.mjpg" style="max-width:100%;height:auto">
+<div>Preprocessed (what Tesseract sees)</div>
+<img id="bin" src="/binary.png" style="max-width:100%;height:auto;background:#fff">
+<script>
+setInterval(function () {
+  document.getElementById("bin").src = "/binary.png?" + Date.now();
+}, 500);
+</script>
 </body></html>"""
 
 
 latest_frame = None            # newest raw camera frame (BGR)
 latest_jpeg = None             # newest annotated frame, JPEG-encoded
+latest_binary_png = None       # newest preprocessed (binary) frame, PNG-encoded
 ocr_boxes = []                 # [(x, y, w, h, text), ...] from the last OCR run
 lock = threading.Lock()
 jpeg_ready = threading.Condition()
@@ -86,35 +100,45 @@ def actuator_loop(actuator):
 def preprocess(frame):
     """Turn a color frame into a clean black-and-white image for OCR."""
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    gray = cv2.resize(gray, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_CUBIC)
     gray = cv2.GaussianBlur(gray, (3, 3), 0)
-    return gray
-
+    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    return cv2.copyMakeBorder(binary, PAD, PAD, PAD, PAD, cv2.BORDER_CONSTANT, value=255)
 
 def run_ocr(binary):
-    """Return word boxes and the full recognized text."""
+    """Return word boxes (in original-frame coordinates) and the full recognized text."""
     data = pytesseract.image_to_data(
-        binary, config="--psm 6", output_type=pytesseract.Output.DICT
+        binary, config=OCR_CONFIG, output_type=pytesseract.Output.DICT
     )
     boxes, words = [], []
     for i, word in enumerate(data["text"]):
         word = word.strip()
         if word and float(data["conf"][i]) >= MIN_CONFIDENCE:
-            boxes.append((data["left"][i], data["top"][i],
-                          data["width"][i], data["height"][i], word))
+            # undo the padding and upscaling applied in preprocess()
+            x = (data["left"][i] - PAD) // SCALE
+            y = (data["top"][i] - PAD) // SCALE
+            w = data["width"][i] // SCALE
+            h = data["height"][i] // SCALE
+            boxes.append((x, y, w, h, word))
             words.append(word)
     return boxes, " ".join(words)
 
 
 def ocr_loop():
     """Background thread: OCR the latest frame every OCR_INTERVAL seconds."""
-    global ocr_boxes
+    global ocr_boxes, latest_binary_png
     while True:
         with lock:
             frame = None if latest_frame is None else latest_frame.copy()
         if frame is not None:
-            boxes, text = run_ocr(preprocess(frame))
+            binary = preprocess(frame)
+            boxes, text = run_ocr(binary)
+
+            ok, png = cv2.imencode(".png", binary)
             with lock:
                 ocr_boxes = boxes
+                if ok:
+                    latest_binary_png = png.tobytes()
             if text:
                 print(f"[OCR] {text}")
         time.sleep(OCR_INTERVAL)
@@ -168,6 +192,18 @@ class StreamingHandler(server.BaseHTTPRequestHandler):
                     self.wfile.write(b"\r\n")
             except (BrokenPipeError, ConnectionResetError):
                 pass
+        elif self.path.startswith("/binary.png"):
+            with lock:
+                png = latest_binary_png
+            if png is None:
+                self.send_error(503, "No frame yet")
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(png)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(png)
         else:
             self.send_error(404)
 
