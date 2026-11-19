@@ -5,6 +5,7 @@ import time
 from http import server
 
 import cv2
+import numpy as np
 import pytesseract
 from gpiozero import DigitalOutputDevice, PWMOutputDevice
 from picamera2 import Picamera2
@@ -25,7 +26,7 @@ STROKE_TIME = 1.3
 
 SCALE = 2          # upscale so digits are ~30-40 px tall
 PAD = 20           # white border so text never touches the edge
-OCR_CONFIG = "--oem 1 --psm 7 -c tessedit_char_whitelist=0123456789"
+OCR_CONFIG = "--oem 1 --psm 6 -c tessedit_char_whitelist=0123456789"
 
 PAGE = b"""<html><head><title>Pi OCR</title></head>
 <body style="margin:0;background:#000;color:#ccc;font-family:sans-serif;
@@ -98,12 +99,20 @@ def actuator_loop(actuator):
 
 
 def preprocess(frame):
-    """Turn a color frame into a clean black-and-white image for OCR."""
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    gray = cv2.resize(gray, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_CUBIC)
-    gray = cv2.GaussianBlur(gray, (3, 3), 0)
-    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    """Turn a color frame into a clean black-and-white image for OCR.
+
+    Uses the red channel (dark ink vs. bright orange/pink background) and an
+    adaptive threshold so uneven lighting doesn't split the image into
+    bright and dark halves the way a single global threshold does.
+    """
+    red = frame[:, :, 2]
+    red = cv2.resize(red, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_CUBIC)
+    red = cv2.GaussianBlur(red, (3, 3), 0)
+    binary = cv2.adaptiveThreshold(red, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                   cv2.THRESH_BINARY, 101, 12)
+    binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     return cv2.copyMakeBorder(binary, PAD, PAD, PAD, PAD, cv2.BORDER_CONSTANT, value=255)
+
 
 def run_ocr(binary):
     """Return word boxes (in original-frame coordinates) and the full recognized text."""
