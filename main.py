@@ -8,6 +8,7 @@ import cv2
 import pytesseract
 from gpiozero import DigitalOutputDevice, PWMOutputDevice
 from picamera2 import Picamera2
+from libcamera import Transform
 
 PORT = 8000
 RESOLUTION = (640, 480)
@@ -182,7 +183,8 @@ class StreamingServer(socketserver.ThreadingMixIn, server.HTTPServer):
 if __name__ == "__main__":
     picam2 = Picamera2()
     picam2.configure(picam2.create_video_configuration(
-        main={"size": RESOLUTION, "format": "RGB888"}))
+        main={"size": RESOLUTION, "format": "RGB888"}, 
+        transform=Transform(hflip=1, vflip=1)))
     picam2.set_controls({"AfMode":2})
     picam2.start()
 
