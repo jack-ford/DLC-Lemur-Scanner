@@ -1,0 +1,36 @@
+{
+  "server": {
+    "port": 8000
+  },
+  "camera": {
+    "resolution": [640, 480],
+    "hflip": true,
+    "vflip": true,
+    "autofocus_mode": 2,
+    "jpeg_quality": 70
+  },
+  "ocr": {
+    "interval_seconds": 0.5,
+    "min_confidence": 60,
+    "scale": 2,
+    "pad": 20,
+    "threshold_block_size": 101,
+    "threshold_c": 12,
+    "tesseract_config": "--oem 1 --psm 6 -c tessedit_char_whitelist=0123456789"
+  },
+  "actuator": {
+    "pin_numbering": "physical",
+    "pins": {
+      "ena": 12,
+      "in1": 16,
+      "in2": 18,
+      "limit": 11
+    },
+    "pwm_frequency": 1000,
+    "speed": 1.0,
+    "max_extend_seconds": 10.0,
+    "retract_seconds": 1.0,
+    "reverse_pause_seconds": 0.3,
+    "limit_poll_seconds": 0.005
+  }
+}
