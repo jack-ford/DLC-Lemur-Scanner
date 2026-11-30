@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Union
 
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.json"
+from .paths import CONFIG_PATH, ROOT_DIR
 
 PinId = Union[int, str]
 
@@ -22,13 +22,14 @@ class CameraConfig:
     resolution: tuple[int, int]
     hflip: bool
     vflip: bool
-    autofocus_mode: int
-    jpeg_quality: int
+    autofocus_mode: int        # 2 = continuous (Camera Module 3 only)
+    jpeg_quality: int          # live feed quality, 0-100
+    stream_max_fps: float      # cap on live feed frame rate, to spare the CPU
 
 
 @dataclass(frozen=True)
 class OcrConfig:
-    interval_seconds: float
+    interval_seconds: float    # how often the OCR hardware test re-reads
     min_confidence: float      # ignore words Tesseract is less sure about (0-100)
     scale: int                 # upscale factor so digits are ~30-40 px tall
     pad: int                   # white border so text never touches the edge
@@ -62,14 +63,27 @@ class ActuatorConfig:
 
 
 @dataclass(frozen=True)
+class ScanConfig:
+    ocr_attempts: int          # frames to try before reporting "no code"
+
+
+@dataclass(frozen=True)
+class HistoryConfig:
+    file: Path                 # relative paths are relative to the repo root
+    max_entries: int
+
+
+@dataclass(frozen=True)
 class Config:
     server: ServerConfig
     camera: CameraConfig
     ocr: OcrConfig
     actuator: ActuatorConfig
+    scan: ScanConfig
+    history: HistoryConfig
 
 
-def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
+def load_config(path: Path = CONFIG_PATH) -> Config:
     """Read and validate the JSON config file."""
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
@@ -79,12 +93,16 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
         camera["resolution"] = tuple(camera["resolution"])
         actuator = dict(raw["actuator"])
         actuator["pins"] = ActuatorPins(**actuator["pins"])
+        history = dict(raw["history"])
+        history["file"] = ROOT_DIR / history["file"]
 
         config = Config(
             server=ServerConfig(**raw["server"]),
             camera=CameraConfig(**camera),
             ocr=OcrConfig(**raw["ocr"]),
             actuator=ActuatorConfig(**actuator),
+            scan=ScanConfig(**raw["scan"]),
+            history=HistoryConfig(**history),
         )
     except (KeyError, TypeError) as error:
         raise ValueError(f"Invalid config file {path}: {error}") from None
@@ -94,4 +112,6 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
             f"Invalid config file {path}: actuator.pin_numbering must be "
             f"'physical' or 'bcm', got {config.actuator.pin_numbering!r}"
         )
+    if config.scan.ocr_attempts < 1:
+        raise ValueError(f"Invalid config file {path}: scan.ocr_attempts must be at least 1")
     return config

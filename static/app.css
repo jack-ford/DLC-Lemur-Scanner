@@ -1,0 +1,179 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+:root {
+  color-scheme: light dark;
+  --muted: color-mix(in srgb, CanvasText 55%, Canvas);
+  --line: color-mix(in srgb, CanvasText 15%, Canvas);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: Canvas;
+  color: CanvasText;
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+
+/* View tabs: they also show which panel a swipe landed on. */
+nav {
+  display: flex;
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--line);
+}
+
+nav button {
+  flex: 1;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+nav button[aria-current="true"] {
+  color: CanvasText;
+  font-weight: 600;
+}
+
+/* Swipeable panels: native horizontal scrolling, snapped one panel at a time. */
+#pager {
+  flex: 1;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+#pager::-webkit-scrollbar {
+  display: none;
+}
+
+.panel {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  overflow-y: auto;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+/* Camera */
+#camera-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: #000;
+}
+
+#feed {
+  display: block;
+  width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Scan */
+#scan-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.result {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+
+#code {
+  font-size: clamp(3rem, 18vw, 6rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+#code-time,
+#status {
+  color: var(--muted);
+}
+
+#code-time:empty {
+  display: none;
+}
+
+#scan-button {
+  width: 100%;
+  max-width: 420px;
+  padding: 18px;
+  border: 0;
+  border-radius: 12px;
+  background: CanvasText;
+  color: Canvas;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+#scan-button:disabled {
+  opacity: 0.4;
+}
+
+/* History */
+#history {
+  padding: 0;
+  list-style: none;
+}
+
+#history li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#history .history-code {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+#history time {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+#history-empty {
+  padding-top: 32px;
+  text-align: center;
+  color: var(--muted);
+}

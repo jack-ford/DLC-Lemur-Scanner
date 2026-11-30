@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Scanner</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <nav aria-label="Views">
+    <button type="button" data-panel="0">Camera</button>
+    <button type="button" data-panel="1">Scan</button>
+    <button type="button" data-panel="2">History</button>
+  </nav>
+
+  <main id="pager">
+    <section class="panel" id="camera-panel" aria-label="Live camera">
+      <img id="feed" alt="Live camera feed">
+    </section>
+
+    <section class="panel" id="scan-panel" aria-label="Scan">
+      <div class="result">
+        <output id="code">—</output>
+        <p id="code-time"></p>
+      </div>
+      <p id="status" role="status">Connecting…</p>
+      <button type="button" id="scan-button" disabled>Scan</button>
+    </section>
+
+    <section class="panel" id="history-panel" aria-label="History">
+      <ol id="history"></ol>
+      <p id="history-empty">No detections yet.</p>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

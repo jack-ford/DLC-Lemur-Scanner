@@ -7,7 +7,8 @@
     "hflip": true,
     "vflip": true,
     "autofocus_mode": 2,
-    "jpeg_quality": 70
+    "jpeg_quality": 70,
+    "stream_max_fps": 15
   },
   "ocr": {
     "interval_seconds": 0.5,
@@ -32,5 +33,12 @@
     "retract_seconds": 1.0,
     "reverse_pause_seconds": 0.3,
     "limit_poll_seconds": 0.005
+  },
+  "scan": {
+    "ocr_attempts": 3
+  },
+  "history": {
+    "file": "data/history.json",
+    "max_entries": 200
   }
 }

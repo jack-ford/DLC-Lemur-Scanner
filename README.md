@@ -1,40 +1,65 @@
 # EGR101 rig
 
-Raspberry Pi camera stream with digit OCR, plus a linear actuator that extends
-until it hits a limit switch and then retracts.
+A Raspberry Pi scanner. Tap **Scan** on your phone: a linear actuator extends
+until it hits a limit switch, then retracts, and the camera reads the code with
+OCR. Every detected code is saved to a history.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `main.py` | Runs everything: camera + OCR web stream, with the actuator alongside |
-| `core/pi_camera.py` | Camera only: plain live stream, for checking focus and framing |
-| `core/pi_ocr.py` | Camera + OCR web stream, no actuator |
-| `core/pi_actuator.py` | Actuator and limit switch only, no camera |
+| `main.py` | The app: scan controller plus the web control panel |
+| `core/camera.py` | Camera capture and the live JPEG feed |
+| `core/ocr.py` | Image preprocessing and Tesseract digit reading |
+| `core/actuator.py` | Actuator motor driver and limit-switch cycle |
+| `core/history.py` | Saved list of detected codes |
 | `utils/config.py` | Loads and validates `config.json` |
-| `utils/streaming.py` | Shared HTTP/MJPEG streaming and logging setup |
+| `utils/web.py` | Small HTTP server: pages, static files, JSON API, MJPEG streams |
+| `testing/` | Hardware tests, one per part (see below) |
+| `templates/`, `static/` | Web pages, styles and scripts |
 | `config.json` | Every pin, timing and tuning value |
-| `templates/` | HTML pages served by the web streams |
-
-Each module in `core/` runs on its own, and `main.py` imports them to run them together.
+| `data/history.json` | Detection history, created on first scan (not in git) |
 
 ## Running
 
-On the Pi, from the repo root:
+On the Pi, from the repo root with the venv active:
 
 ```sh
-sudo apt install python3-picamera2 python3-opencv python3-gpiozero tesseract-ocr
-pip install pytesseract
-python3 main.py                # everything
-python3 -m core.pi_camera      # camera only
-python3 -m core.pi_ocr         # camera + OCR
-python3 -m core.pi_actuator    # actuator only
+python main.py
 ```
 
-The `core` scripts must be run with `-m` from the repo root so they can import `utils`.
+Then open `http://<pi-hostname>.local:8000` on your phone.
 
-For the web streams, open `http://<pi-ip-address>:8000` in a browser. For the
-actuator, press Enter in the terminal to run one cycle.
+- **Scan** (middle): the latest code and a button to run a scan.
+- **Camera**: swipe right, or tap the tab, for the live feed. It only streams
+  while it's on screen.
+- **History**: swipe left, or tap the tab, for past detections, newest first.
+
+## Hardware tests
+
+Each part can be tested on its own:
+
+```sh
+python -m testing.test_camera     # live feed only
+python -m testing.test_ocr        # live feed with digits boxed, and what Tesseract sees
+python -m testing.test_actuator   # press Enter for one actuator cycle
+```
+
+The test scripts must be run with `-m` from the repo root. Stop `main.py` first,
+because only one program can use the camera and GPIO pins at a time.
+
+## Pi setup
+
+```sh
+sudo apt install -y --no-install-recommends git python3-venv python3-picamera2 \
+    python3-opencv python3-numpy python3-gpiozero python3-lgpio tesseract-ocr
+python3 -m venv --system-site-packages .venv
+source .venv/bin/activate
+pip install pytesseract
+```
+
+`--system-site-packages` lets the venv use the camera, OpenCV and GPIO packages
+installed with apt.
 
 ## Wiring
 
@@ -48,8 +73,20 @@ positions (pin 1 = 3.3V, top-left). Set it to `"bcm"` to use GPIO numbers instea
 | IN2 (direction B) | 18 | 24 |
 | Limit switch (to GND, internal pull-up) | 11 | 17 |
 
-## Actuator cycle
+## Scan sequence
 
-Each press of Enter extends the actuator until the limit switch closes, waits
-`reverse_pause_seconds`, then retracts for `retract_seconds`. If the switch isn't
-reached within `max_extend_seconds`, the motor stops and an error is logged.
+1. Extend until the limit switch closes (error if not within `max_extend_seconds`).
+2. Wait `reverse_pause_seconds`, then retract for `retract_seconds`.
+3. Read up to `scan.ocr_attempts` fresh camera frames until one contains a code.
+4. Save the code to the history, or report "No code detected".
+
+The sequence is in `ScanController._scan` in `main.py`.
+
+## API
+
+| Method | Path | Returns |
+| --- | --- | --- |
+| `GET` | `/api/state` | `busy`, `status`, `current` detection, `history_version` |
+| `GET` | `/api/history` | `version` and `entries` (newest first) |
+| `POST` | `/api/scan` | 202 when a scan starts, 409 if one is already running |
+| `GET` | `/stream.mjpg` | Live camera feed |
