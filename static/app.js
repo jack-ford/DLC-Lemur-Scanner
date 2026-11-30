@@ -15,6 +15,7 @@ const statusEl = document.getElementById("status");
 const scanButton = document.getElementById("scan-button");
 const historyList = document.getElementById("history");
 const historyEmpty = document.getElementById("history-empty");
+const clearHistoryButton = document.getElementById("clear-history");
 const debugToggle = document.getElementById("debug-toggle");
 const debugEl = document.getElementById("debug");
 
@@ -67,7 +68,7 @@ function renderState(state) {
   statusEl.textContent = state.status;
   scanButton.disabled = busy;
   scanButton.textContent = busy ? "Scanning…" : "Scan";
-  codeEl.textContent = state.current ? state.current.code : "—";
+  codeEl.textContent = state.current ? state.current.code : "";
   codeTimeEl.textContent = state.current ? formatTime(state.current.time) : "";
 }
 
@@ -84,6 +85,7 @@ function renderHistory(entries) {
     return item;
   }));
   historyEmpty.hidden = entries.length > 0;
+  clearHistoryButton.hidden = entries.length === 0;
 }
 
 function element(tag, className, text) {
@@ -186,6 +188,20 @@ scanButton.addEventListener("click", async () => {
   } catch (error) {
     statusEl.textContent = error.message;
   }
+  refresh();
+});
+
+clearHistoryButton.addEventListener("click", async () => {
+  if (!confirm("Delete all saved codes? This can't be undone.")) return;
+  clearHistoryButton.disabled = true;
+  try {
+    const history = await getJson("/api/history/clear", { method: "POST" });
+    historyVersion = history.version;
+    renderHistory(history.entries);
+  } catch (error) {
+    statusEl.textContent = error.message;
+  }
+  clearHistoryButton.disabled = false;
   refresh();
 });
 

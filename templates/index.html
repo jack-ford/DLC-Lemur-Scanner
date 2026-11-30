@@ -20,19 +20,20 @@
     </section>
 
     <section class="panel" id="scan-panel" aria-label="Scan">
+      <label class="debug-toggle"><input type="checkbox" id="debug-toggle"> Debug</label>
       <div class="result">
-        <output id="code">—</output>
+        <output id="code"></output>
         <p id="code-time"></p>
       </div>
       <p id="status" role="status">Connecting…</p>
       <button type="button" id="scan-button" disabled>Scan</button>
-      <label class="debug-toggle"><input type="checkbox" id="debug-toggle"> Debug</label>
       <div id="debug" hidden></div>
     </section>
 
     <section class="panel" id="history-panel" aria-label="History">
       <ol id="history"></ol>
       <p id="history-empty">No detections yet.</p>
+      <button type="button" id="clear-history" hidden>Clear history</button>
     </section>
   </main>
 

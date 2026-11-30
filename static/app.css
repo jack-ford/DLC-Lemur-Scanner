@@ -95,6 +95,7 @@ nav button[aria-current="true"] {
 
 /* Scan */
 #scan-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -112,7 +113,7 @@ nav button[aria-current="true"] {
 }
 
 #code {
-  font-size: clamp(3rem, 18vw, 6rem);
+  font-size: clamp(2rem, 10vw, 4rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -146,6 +147,9 @@ nav button[aria-current="true"] {
 
 /* Debug: exactly what Tesseract was given on each OCR attempt */
 .debug-toggle {
+  position: absolute;
+  top: 8px;
+  left: 4px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -249,4 +253,18 @@ nav button[aria-current="true"] {
   padding-top: 32px;
   text-align: center;
   color: var(--muted);
+}
+
+#clear-history {
+  display: block;
+  margin: 24px auto 0;
+  padding: 12px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: #d33;
+}
+
+#clear-history[hidden] {
+  display: none;
 }

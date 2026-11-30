@@ -42,7 +42,7 @@ class ScanController:
         self._thread: Optional[threading.Thread] = None
         self._busy = False
         self._status = "Ready"
-        self._current: Optional[Detection] = history.latest()  # result of the last scan
+        self._current: Optional[Detection] = None  # result of the last scan since startup
         self._scan_id = 0
         self._attempts: list[ocr.Reading] = []  # reads from the latest scan, for debugging
 
@@ -116,6 +116,14 @@ class ScanController:
                 return None
             image = self._attempts[attempt].image
         return ocr.encode_png(image)
+
+    def clear_history(self) -> None:
+        """Delete the history, and the code on the Scan screen with it."""
+        self._history.clear()
+        with self._lock:
+            self._current = None
+            if not self._busy:
+                self._status = "Ready"
 
     def shutdown(self) -> None:
         """Cancel any running scan and wait for the motor to stop."""
@@ -204,6 +212,12 @@ def create_app(controller: ScanController, camera: Camera, history: DetectionHis
     app.get("/api/state", get_state)
     app.get("/api/history", get_history)
     app.post("/api/scan", post_scan)
+
+    def post_clear_history(request: Request) -> Response:
+        controller.clear_history()
+        return json_response({"version": history.version, "entries": []})
+
+    app.post("/api/history/clear", post_clear_history)
     app.get("/api/debug", get_debug)
     app.get("/api/debug/image", get_debug_image)
     return app

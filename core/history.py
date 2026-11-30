@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import threading
+import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,12 +33,15 @@ class DetectionHistory:
         self._max_entries = max_entries
         self._lock = threading.Lock()
         self._entries = self._load()
+        # Starts from the clock so it never repeats across restarts, and goes up
+        # by one on every change, so clients can tell when to refetch.
+        self._revision = time.time_ns() // 1_000_000
 
     @property
     def version(self) -> int:
-        """Changes whenever a detection is added."""
+        """Changes whenever the history changes."""
         with self._lock:
-            return self._entries[0].id if self._entries else 0
+            return self._revision
 
     def entries(self) -> list[Detection]:
         with self._lock:
@@ -56,8 +60,16 @@ class DetectionHistory:
                 time=datetime.now(timezone.utc).isoformat(timespec="seconds"),
             )
             self._entries = [detection, *self._entries][: self._max_entries]
+            self._revision += 1
             self._save()
         return detection
+
+    def clear(self) -> None:
+        """Delete every detection, including from the file."""
+        with self._lock:
+            self._entries = []
+            self._revision += 1
+            self._save()
 
     def _load(self) -> list[Detection]:
         if not self._path.exists():
