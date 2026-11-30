@@ -40,7 +40,7 @@
   },
   "scan": {
     "read_attempts": 8,
-    "required_matches": 3
+    "required_matches": 1
   },
   "history": {
     "file": "data/history.json",
