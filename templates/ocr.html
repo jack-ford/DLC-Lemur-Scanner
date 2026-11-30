@@ -18,7 +18,7 @@
       max-width: 100%;
       height: auto;
     }
-    #binary {
+    #preprocessed {
       background: #fff;
     }
   </style>
@@ -28,12 +28,12 @@
   <img src="/stream.mjpg" alt="Live camera stream">
 
   <div>Preprocessed (what Tesseract sees)</div>
-  <img id="binary" src="/binary.png" alt="Preprocessed frame">
+  <img id="preprocessed" src="/preprocessed.png" alt="Preprocessed frame">
 
   <script>
-    const binary = document.getElementById("binary");
+    const preprocessed = document.getElementById("preprocessed");
     setInterval(() => {
-      binary.src = "/binary.png?" + Date.now();
+      preprocessed.src = "/preprocessed.png?" + Date.now();
     }, 500);
   </script>
 </body>

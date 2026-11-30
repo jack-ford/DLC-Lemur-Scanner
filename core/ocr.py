@@ -26,7 +26,7 @@ class TextBox(NamedTuple):
 @dataclass(frozen=True)
 class OcrResult:
     boxes: list[TextBox]
-    binary: np.ndarray  # the preprocessed image Tesseract read
+    image: np.ndarray  # the preprocessed image Tesseract read
 
     @property
     def text(self) -> str:
@@ -35,31 +35,35 @@ class OcrResult:
 
 def read(frame: np.ndarray, cfg: OcrConfig) -> OcrResult:
     """Read the digits in a camera frame."""
-    binary = preprocess(frame, cfg)
-    return OcrResult(boxes=find_text(binary, cfg), binary=binary)
+    image = preprocess(frame, cfg)
+    return OcrResult(boxes=find_text(image, cfg), image=image)
 
 
 def preprocess(frame: np.ndarray, cfg: OcrConfig) -> np.ndarray:
-    """Turn a color frame into a clean black-and-white image for OCR.
+    """Prepare a color frame for OCR.
 
-    Uses the red channel (dark ink vs. bright orange/pink background) and an
-    adaptive threshold so uneven lighting doesn't split the image into
-    bright and dark halves the way a single global threshold does.
+    Keeps the red channel (dark ink vs. bright orange/pink background), then
+    upscales and lightly blurs it. With `threshold` "none" the grayscale image
+    goes to Tesseract as-is and Tesseract binarizes it itself. With "adaptive"
+    it's turned black-and-white here, judging each pixel against its own
+    neighbourhood so uneven lighting doesn't black out half the image.
     """
-    red = frame[:, :, 2]
-    red = cv2.resize(red, None, fx=cfg.scale, fy=cfg.scale, interpolation=cv2.INTER_CUBIC)
-    red = cv2.GaussianBlur(red, (3, 3), 0)
-    binary = cv2.adaptiveThreshold(red, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-                                   cv2.THRESH_BINARY, cfg.threshold_block_size, cfg.threshold_c)
-    binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    return cv2.copyMakeBorder(binary, cfg.pad, cfg.pad, cfg.pad, cfg.pad,
+    image = frame[:, :, 2]
+    image = cv2.resize(image, None, fx=cfg.scale, fy=cfg.scale, interpolation=cv2.INTER_CUBIC)
+    image = cv2.GaussianBlur(image, (3, 3), 0)
+    if cfg.threshold == "adaptive":
+        image = cv2.adaptiveThreshold(image, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                      cv2.THRESH_BINARY, cfg.threshold_block_size,
+                                      cfg.threshold_c)
+        image = cv2.morphologyEx(image, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    return cv2.copyMakeBorder(image, cfg.pad, cfg.pad, cfg.pad, cfg.pad,
                               cv2.BORDER_CONSTANT, value=255)
 
 
-def find_text(binary: np.ndarray, cfg: OcrConfig) -> list[TextBox]:
+def find_text(image: np.ndarray, cfg: OcrConfig) -> list[TextBox]:
     """Return the confidently recognized words in a preprocessed image."""
     data = pytesseract.image_to_data(
-        binary, config=cfg.tesseract_config, output_type=pytesseract.Output.DICT
+        image, config=cfg.tesseract_config, output_type=pytesseract.Output.DICT
     )
     boxes = []
     for i, word in enumerate(data["text"]):

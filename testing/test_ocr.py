@@ -31,11 +31,11 @@ class OcrPreview:
         self.annotated_feed = FrameBuffer()
         self._lock = threading.Lock()
         self._result: Optional[ocr.OcrResult] = None
-        self._binary_png: Optional[bytes] = None
+        self._preprocessed_png: Optional[bytes] = None
 
-    def binary_png(self) -> Optional[bytes]:
+    def preprocessed_png(self) -> Optional[bytes]:
         with self._lock:
-            return self._binary_png
+            return self._preprocessed_png
 
     def start(self) -> None:
         threading.Thread(target=self._annotate_loop, name="annotate", daemon=True).start()
@@ -54,11 +54,11 @@ class OcrPreview:
     def _ocr_loop(self) -> None:
         while not self._stop_event.is_set():
             result = ocr.read(self._camera.capture(), self._config.ocr)
-            ok, png = cv2.imencode(".png", result.binary)
+            ok, png = cv2.imencode(".png", result.image)
             with self._lock:
                 self._result = result
                 if ok:
-                    self._binary_png = png.tobytes()
+                    self._preprocessed_png = png.tobytes()
             if result.text:
                 log.info("%s", result.text)
             self._stop_event.wait(self._config.ocr.interval_seconds)
@@ -76,7 +76,7 @@ def main() -> None:
         app = WebApp()
         app.page("/", "ocr.html")
         app.stream("/stream.mjpg", preview.annotated_feed)
-        app.image("/binary.png", "image/png", preview.binary_png)
+        app.image("/preprocessed.png", "image/png", preview.preprocessed_png)
         try:
             app.serve_until_interrupted(config.server.port)
         finally:

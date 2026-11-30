@@ -11,6 +11,8 @@ from .paths import CONFIG_PATH, ROOT_DIR
 
 PinId = Union[int, str]
 
+OCR_THRESHOLDS = ("none", "adaptive")
+
 
 @dataclass(frozen=True)
 class ServerConfig:
@@ -33,8 +35,9 @@ class OcrConfig:
     min_confidence: float      # ignore words Tesseract is less sure about (0-100)
     scale: int                 # upscale factor so digits are ~30-40 px tall
     pad: int                   # white border so text never touches the edge
-    threshold_block_size: int  # adaptive threshold neighbourhood (odd, px)
-    threshold_c: int           # adaptive threshold offset
+    threshold: str             # "none" (Tesseract binarizes) or "adaptive"
+    threshold_block_size: int  # adaptive only: neighbourhood size (odd, px)
+    threshold_c: int           # adaptive only: offset
     tesseract_config: str
 
 
@@ -111,6 +114,11 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         raise ValueError(
             f"Invalid config file {path}: actuator.pin_numbering must be "
             f"'physical' or 'bcm', got {config.actuator.pin_numbering!r}"
+        )
+    if config.ocr.threshold not in OCR_THRESHOLDS:
+        raise ValueError(
+            f"Invalid config file {path}: ocr.threshold must be one of "
+            f"{', '.join(OCR_THRESHOLDS)}, got {config.ocr.threshold!r}"
         )
     if config.scan.ocr_attempts < 1:
         raise ValueError(f"Invalid config file {path}: scan.ocr_attempts must be at least 1")

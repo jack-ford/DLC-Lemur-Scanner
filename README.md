@@ -73,6 +73,17 @@ positions (pin 1 = 3.3V, top-left). Set it to `"bcm"` to use GPIO numbers instea
 | IN2 (direction B) | 18 | 24 |
 | Limit switch (to GND, internal pull-up) | 11 | 17 |
 
+## OCR tuning
+
+`ocr.threshold` in `config.json` picks how the image is cleaned up before Tesseract reads it:
+
+- `"none"` (default): grayscale red channel, upscaled and lightly blurred. Tesseract
+  turns it black-and-white itself.
+- `"adaptive"`: black-and-white here first, tuned by `threshold_block_size` and
+  `threshold_c`. Can cope better with uneven lighting, but can erase faint digits.
+
+`python -m testing.test_ocr` shows exactly what Tesseract is given, so you can compare.
+
 ## Scan sequence
 
 1. Extend until the limit switch closes (error if not within `max_extend_seconds`).
