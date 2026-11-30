@@ -98,7 +98,8 @@ function renderDebug(report) {
   const children = [element("p", "debug-settings",
     `threshold: ${s.threshold_block_px} px block, offset ${s.threshold_offset}` +
     ` · dot join: ${s.dot_join_px} px · char height: ${s.char_height_px[0]}–${s.char_height_px[1]} px` +
-    ` · min match: ${s.min_glyph_match}% · pattern: ${s.code_pattern}` +
+    ` · min match: ${s.min_glyph_match}% (margin ${s.min_glyph_margin})` +
+    ` · pattern: ${s.code_pattern}` +
     ` · needs ${s.required_matches} matching reads`)];
 
   if (report.attempts.length === 0) {
@@ -122,7 +123,7 @@ function renderDebug(report) {
 
     const figure = element("figure");
     figure.append(link, element("figcaption", null,
-      `Read ${i + 1} · ${attempt.width}×${attempt.height} px · ` +
+      `Read ${i + 1} · ${attempt.width}×${attempt.height} px · tilt ${s.skew[i]}° · ` +
       (attempt.code ? `code “${attempt.code}”` : "no code")));
 
     if (attempt.lines.length === 0) {
@@ -132,7 +133,8 @@ function renderDebug(report) {
       figure.append(element("p", "debug-line", line.text));
       const glyphs = element("ul");
       for (const g of line.glyphs) {
-        glyphs.append(element("li", g.accepted ? null : "rejected", `${g.char} ${g.match}%`));
+        glyphs.append(element("li", g.accepted ? null : "rejected",
+          `${g.char} ${g.match}% (vs ${g.runner_up} +${g.margin})`));
       }
       figure.append(glyphs);
     }

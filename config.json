@@ -15,8 +15,11 @@
     "threshold_offset": 15,
     "dot_join_px": 2,
     "min_char_height_px": 15,
-    "max_char_height_px": 200,
+    "max_char_height_px": 100,
+    "char_pitch_ratio": 0.72,
+    "max_skew_degrees": 8,
     "min_glyph_match": 85,
+    "min_glyph_margin": 5,
     "code_pattern": "[0-9A-F]{10}",
     "preview_interval_seconds": 0.5
   },

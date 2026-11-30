@@ -85,6 +85,8 @@ class ScanController:
                 "dot_join_px": cfg.dot_join_px,
                 "char_height_px": [cfg.min_char_height_px, cfg.max_char_height_px],
                 "min_glyph_match": cfg.min_glyph_match,
+                "min_glyph_margin": cfg.min_glyph_margin,
+                "skew": [reading.skew_degrees for reading in attempts],
                 "code_pattern": cfg.code_pattern,
                 "required_matches": self._config.scan.required_matches,
             },
@@ -96,7 +98,8 @@ class ScanController:
                     "lines": [
                         {
                             "text": line.text,
-                            "glyphs": [{"char": g.char, "match": g.match, "accepted": g.accepted}
+                            "glyphs": [{"char": g.char, "match": g.match, "runner_up": g.runner_up,
+                                        "margin": g.margin, "accepted": g.accepted}
                                        for g in line.glyphs],
                         }
                         for line in reading.lines

@@ -36,8 +36,11 @@ class ReaderConfig:
     dot_join_px: int           # grow ink by this much so a character's dots join up
     min_char_height_px: int    # ignore blobs shorter than this (specks)
     max_char_height_px: int    # ignore blobs taller than this (edges, shadows)
+    char_pitch_ratio: float    # distance between characters, as a fraction of their height
+    max_skew_degrees: float    # straighten text tilted by up to this much
     min_glyph_match: float     # % of a character's 35 dots that must match the font
-    code_pattern: str          # regex a whole line must match to count as the code
+    min_glyph_margin: float    # % points it must beat the next-best character by (1 dot = 2.9)
+    code_pattern: str          # regex a whole word must match to count as the code
     preview_interval_seconds: float  # how often the reader hardware test re-reads
 
 

@@ -84,22 +84,26 @@ TROVAN UNIQUE
 0007A0CF1D
 ```
 
-`core/ocr.py` reads it in four steps:
+`core/ocr.py` reads it like this:
 
 1. **Ink mask.** Each pixel is compared with the average of its neighbourhood
    (`threshold_block_px`, `threshold_offset`), so uneven lighting doesn't matter.
-2. **Characters.** The ink is grown by `dot_join_px` so each character's dots join
-   into one blob. Blobs between `min_char_height_px` and `max_char_height_px` tall
-   are characters, grouped into lines.
-3. **Font match.** Each character's 5×7 dot grid is sampled and compared with the
-   font for 0–9 and A–F. A character counts if at least `min_glyph_match`% of its
-   35 dots agree; otherwise it shows as `?`.
-4. **Code.** The first line that fully matches `code_pattern` (10 hex characters)
-   is the code. Other lines, like the header, are ignored.
+2. **Text blobs.** The ink is grown by `dot_join_px` so each character's dots join
+   up. Blobs between `min_char_height_px` and `max_char_height_px` tall are text.
+   Neighbouring characters may have merged.
+3. **Level.** The text's tilt (up to `max_skew_degrees`) is measured and rotated out.
+4. **Split.** Blobs are cut into characters at blank columns. Characters that really
+   touch are cut on an even grid, `char_pitch_ratio` × height apart.
+5. **Font match.** Each character's 5×7 dots are compared with 0–9 and A–F. It counts
+   only if at least `min_glyph_match`% of dots agree **and** it beats the next-best
+   character by `min_glyph_margin` points (one dot is 2.9). Otherwise it's `?`, so an
+   ambiguous character is never guessed.
+6. **Code.** Characters are grouped into lines, ignoring blobs much taller or shorter
+   than the line. The first run of matched characters that fits `code_pattern`
+   (10 hex characters) is the code. The `TROVAN UNIQUE` header never fits.
 
 This replaced Tesseract, which on test images of this font read the code right at
-most 1 time in 6. It confuses the slashed `0` with `B`/`8`, and dot-matrix text in
-general.
+most 1 time in 6.
 
 ### Tuning
 
@@ -118,6 +122,8 @@ What to adjust, by what the mask shows:
 | Specks or shadows counted as ink | Raise `threshold_offset` |
 | Faint dots missing | Lower `threshold_offset` |
 | Characters not boxed at all | Check `min_char_height_px` / `max_char_height_px` against their size |
+| Several characters in one box | Check `char_pitch_ratio` (spacing ÷ character height) |
+| Right characters struck through, small margin | Lower `min_glyph_margin` a little |
 
 The setting is remembered per phone. `python -m testing.test_ocr` shows the same
 thing continuously, without scanning.
