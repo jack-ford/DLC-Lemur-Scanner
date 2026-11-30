@@ -13,12 +13,12 @@
   "ocr": {
     "interval_seconds": 0.5,
     "min_confidence": 60,
-    "scale": 2,
+    "scale": 1,
     "pad": 20,
     "threshold": "none",
     "threshold_block_size": 101,
     "threshold_c": 12,
-    "tesseract_config": "--oem 1 --psm 6 -c tessedit_char_whitelist=0123456789"
+    "tesseract_config": "--oem 1 --psm 3 -c tessedit_char_whitelist=0123456789"
   },
   "actuator": {
     "pin_numbering": "physical",
