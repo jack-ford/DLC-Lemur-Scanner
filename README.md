@@ -16,7 +16,7 @@ OCR. Every detected code is saved to a history.
 | `utils/config.py` | Loads and validates `config.json` |
 | `utils/web.py` | Small HTTP server: pages, static files, JSON API, MJPEG streams |
 | `testing/` | Hardware tests, one per part (see below) |
-| `templates/`, `static/` | Web pages, styles and scripts |
+| `static/` | Web pages, styles and scripts |
 | `config.json` | Every pin, timing and tuning value |
 | `data/history.json` | Detection history, created on first scan (not in git) |
 
