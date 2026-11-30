@@ -205,6 +205,13 @@ nav button[aria-current="true"] {
   font-variant-numeric: tabular-nums;
 }
 
+#debug .debug-line {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
 #debug .rejected {
   color: var(--muted);
   text-decoration: line-through;

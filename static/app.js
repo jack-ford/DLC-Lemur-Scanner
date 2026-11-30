@@ -96,13 +96,15 @@ function element(tag, className, text) {
 function renderDebug(report) {
   const s = report.settings;
   const children = [element("p", "debug-settings",
-    `threshold: ${s.threshold} · scale: ${s.scale}× · min confidence: ${s.min_confidence}` +
-    ` · ${s.tesseract_config}`)];
+    `threshold: ${s.threshold_block_px} px block, offset ${s.threshold_offset}` +
+    ` · dot join: ${s.dot_join_px} px · char height: ${s.char_height_px[0]}–${s.char_height_px[1]} px` +
+    ` · min match: ${s.min_glyph_match}% · pattern: ${s.code_pattern}` +
+    ` · needs ${s.required_matches} matching reads`)];
 
   if (report.attempts.length === 0) {
-    let message = "The last scan didn't reach OCR.";
+    let message = "The last scan didn't reach the reader.";
     if (report.busy) message = "Scan in progress…";
-    else if (report.scan_id === 0) message = "Run a scan to see what Tesseract is given.";
+    else if (report.scan_id === 0) message = "Run a scan to see what the reader analyses.";
     children.push(element("p", null, message));
   }
 
@@ -113,26 +115,27 @@ function renderDebug(report) {
     link.target = "_blank";
     const img = element("img");
     img.src = src;
-    img.alt = `Image passed to Tesseract on attempt ${i + 1}`;
+    img.alt = `Ink mask analysed on read ${i + 1}`;
     img.width = attempt.width;
     img.height = attempt.height;
     link.append(img);
 
-    const caption = element("figcaption", null,
-      `Attempt ${i + 1} · ${attempt.width}×${attempt.height} px · ` +
-      (attempt.text ? `read “${attempt.text}”` : "nothing read"));
-
-    const words = element("ul");
-    if (attempt.words.length === 0) {
-      words.append(element("li", null, "Tesseract returned no words."));
-    }
-    for (const word of attempt.words) {
-      words.append(element("li", word.accepted ? null : "rejected",
-        `${word.text} ${word.confidence}%`));
-    }
-
     const figure = element("figure");
-    figure.append(link, caption, words);
+    figure.append(link, element("figcaption", null,
+      `Read ${i + 1} · ${attempt.width}×${attempt.height} px · ` +
+      (attempt.code ? `code “${attempt.code}”` : "no code")));
+
+    if (attempt.lines.length === 0) {
+      figure.append(element("p", null, "No characters found."));
+    }
+    for (const line of attempt.lines) {
+      figure.append(element("p", "debug-line", line.text));
+      const glyphs = element("ul");
+      for (const g of line.glyphs) {
+        glyphs.append(element("li", g.accepted ? null : "rejected", `${g.char} ${g.match}%`));
+      }
+      figure.append(glyphs);
+    }
     children.push(figure);
   });
 

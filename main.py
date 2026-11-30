@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The rig's control panel: a web page to trigger a scan and see the results.
 
-A scan runs one actuator cycle, then reads the code with OCR and records it.
+A scan runs one actuator cycle, then reads the code off the label several times
+and records it once enough reads agree.
 
 Run on the Pi, from the repo root:   python3 main.py
 Then open on a phone:                http://<pi-ip-address>:<port from config.json>
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections import Counter
 from contextlib import ExitStack
 from http import HTTPStatus
 from typing import Optional
@@ -42,7 +44,7 @@ class ScanController:
         self._status = "Ready"
         self._current: Optional[Detection] = history.latest()  # result of the last scan
         self._scan_id = 0
-        self._attempts: list[ocr.OcrResult] = []  # OCR reads from the latest scan, for debugging
+        self._attempts: list[ocr.Reading] = []  # reads from the latest scan, for debugging
 
     def start_scan(self) -> bool:
         """Start a scan in the background. Returns False if one is already running."""
@@ -70,37 +72,42 @@ class ScanController:
         }
 
     def debug_report(self) -> dict:
-        """What every OCR read in the latest scan was given and what it found."""
-        cfg = self._config.ocr
+        """What every read in the latest scan analysed and what it found."""
+        cfg = self._config.reader
         with self._lock:
             scan_id, busy, attempts = self._scan_id, self._busy, list(self._attempts)
         return {
             "scan_id": scan_id,
             "busy": busy,  # True means more attempts may still be added
-
             "settings": {
-                "threshold": cfg.threshold,
-                "scale": cfg.scale,
-                "min_confidence": cfg.min_confidence,
-                "tesseract_config": cfg.tesseract_config,
+                "threshold_block_px": cfg.threshold_block_px,
+                "threshold_offset": cfg.threshold_offset,
+                "dot_join_px": cfg.dot_join_px,
+                "char_height_px": [cfg.min_char_height_px, cfg.max_char_height_px],
+                "min_glyph_match": cfg.min_glyph_match,
+                "code_pattern": cfg.code_pattern,
+                "required_matches": self._config.scan.required_matches,
             },
             "attempts": [
                 {
-                    "text": result.text,
-                    "width": result.image.shape[1],
-                    "height": result.image.shape[0],
-                    "words": [
-                        {"text": word.text, "confidence": round(word.confidence, 1),
-                         "accepted": word.confidence >= result.min_confidence}
-                        for word in result.words
+                    "code": reading.code,
+                    "width": reading.image.shape[1],
+                    "height": reading.image.shape[0],
+                    "lines": [
+                        {
+                            "text": line.text,
+                            "glyphs": [{"char": g.char, "match": g.match, "accepted": g.accepted}
+                                       for g in line.glyphs],
+                        }
+                        for line in reading.lines
                     ],
                 }
-                for result in attempts
+                for reading in attempts
             ],
         }
 
     def debug_image(self, scan_id: int, attempt: int) -> Optional[bytes]:
-        """PNG of exactly what Tesseract read on one attempt, or None if it's gone."""
+        """PNG of exactly what one read analysed, or None if it's gone."""
         with self._lock:
             if scan_id != self._scan_id or not 0 <= attempt < len(self._attempts):
                 return None
@@ -136,15 +143,23 @@ class ScanController:
             return None, "Cancelled"
 
         self._set_status("Reading code…")
-        attempts = self._config.scan.ocr_attempts
+        attempts, required = self._config.scan.read_attempts, self._config.scan.required_matches
+        votes: Counter[str] = Counter()
         for attempt in range(1, attempts + 1):
-            result = ocr.read(self._camera.capture(), self._config.ocr)
+            reading = ocr.read(self._camera.capture(), self._config.reader)
             with self._lock:
-                self._attempts.append(result)
-            if result.text:
-                log.info("Detected %s (attempt %d of %d)", result.text, attempt, attempts)
-                return self._history.add(result.text), "Ready"
-        log.info("No code detected after %d attempts", attempts)
+                self._attempts.append(reading)
+            if reading.code:
+                votes[reading.code] += 1
+                if votes[reading.code] >= required:
+                    log.info("Detected %s (%d of %d reads)", reading.code, required, attempt)
+                    return self._history.add(reading.code), "Ready"
+
+        if votes:
+            code, count = votes.most_common(1)[0]
+            log.info("Unsure: best read %s only %d of %d times", code, count, attempts)
+            return None, f"Unsure: read {code} only {count} of {attempts} times"
+        log.info("No code detected after %d reads", attempts)
         return None, "No code detected"
 
 

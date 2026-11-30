@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Union
@@ -10,8 +11,6 @@ from typing import Union
 from .paths import CONFIG_PATH, ROOT_DIR
 
 PinId = Union[int, str]
-
-OCR_THRESHOLDS = ("none", "adaptive")
 
 
 @dataclass(frozen=True)
@@ -30,15 +29,16 @@ class CameraConfig:
 
 
 @dataclass(frozen=True)
-class OcrConfig:
-    interval_seconds: float    # how often the OCR hardware test re-reads
-    min_confidence: float      # ignore words Tesseract is less sure about (0-100)
-    scale: int                 # upscale factor so digits are ~30-40 px tall
-    pad: int                   # white border so text never touches the edge
-    threshold: str             # "none" (Tesseract binarizes) or "adaptive"
-    threshold_block_size: int  # adaptive only: neighbourhood size (odd, px)
-    threshold_c: int           # adaptive only: offset
-    tesseract_config: str
+class ReaderConfig:
+    """How the code is read off the label (see core/ocr.py)."""
+    threshold_block_px: int    # neighbourhood (px) each pixel is compared against
+    threshold_offset: int      # how much darker than its neighbourhood ink must be
+    dot_join_px: int           # grow ink by this much so a character's dots join up
+    min_char_height_px: int    # ignore blobs shorter than this (specks)
+    max_char_height_px: int    # ignore blobs taller than this (edges, shadows)
+    min_glyph_match: float     # % of a character's 35 dots that must match the font
+    code_pattern: str          # regex a whole line must match to count as the code
+    preview_interval_seconds: float  # how often the reader hardware test re-reads
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,8 @@ class ActuatorConfig:
 
 @dataclass(frozen=True)
 class ScanConfig:
-    ocr_attempts: int          # frames to try before reporting "no code"
+    read_attempts: int         # most frames to read before giving up
+    required_matches: int      # identical reads needed before a code is accepted
 
 
 @dataclass(frozen=True)
@@ -80,7 +81,7 @@ class HistoryConfig:
 class Config:
     server: ServerConfig
     camera: CameraConfig
-    ocr: OcrConfig
+    reader: ReaderConfig
     actuator: ActuatorConfig
     scan: ScanConfig
     history: HistoryConfig
@@ -102,7 +103,7 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         config = Config(
             server=ServerConfig(**raw["server"]),
             camera=CameraConfig(**camera),
-            ocr=OcrConfig(**raw["ocr"]),
+            reader=ReaderConfig(**raw["reader"]),
             actuator=ActuatorConfig(**actuator),
             scan=ScanConfig(**raw["scan"]),
             history=HistoryConfig(**history),
@@ -115,11 +116,13 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
             f"Invalid config file {path}: actuator.pin_numbering must be "
             f"'physical' or 'bcm', got {config.actuator.pin_numbering!r}"
         )
-    if config.ocr.threshold not in OCR_THRESHOLDS:
+    try:
+        re.compile(config.reader.code_pattern)
+    except re.error as error:
+        raise ValueError(f"Invalid config file {path}: reader.code_pattern: {error}") from None
+    if not 1 <= config.scan.required_matches <= config.scan.read_attempts:
         raise ValueError(
-            f"Invalid config file {path}: ocr.threshold must be one of "
-            f"{', '.join(OCR_THRESHOLDS)}, got {config.ocr.threshold!r}"
+            f"Invalid config file {path}: scan.required_matches must be between 1 "
+            f"and scan.read_attempts"
         )
-    if config.scan.ocr_attempts < 1:
-        raise ValueError(f"Invalid config file {path}: scan.ocr_attempts must be at least 1")
     return config

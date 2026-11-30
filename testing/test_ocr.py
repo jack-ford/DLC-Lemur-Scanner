@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Hardware test: camera + OCR, no actuator. Re-reads the camera continuously and
-shows the live feed with recognized digits boxed, plus what Tesseract sees.
+"""Hardware test: camera + code reader, no actuator. Re-reads the camera
+continuously and shows the live feed with each character boxed (green =
+matched the font, red = didn't), plus the ink mask the reader analysed.
 
 Run on the Pi, from the repo root:   python3 -m testing.test_ocr
 Then open:                           http://<pi-ip-address>:<port from config.json>
@@ -21,8 +22,8 @@ from utils.web import FrameBuffer, WebApp
 log = logging.getLogger("test_ocr")
 
 
-class OcrPreview:
-    """Runs OCR on a timer and publishes an annotated copy of the camera feed."""
+class ReaderPreview:
+    """Reads on a timer and publishes an annotated copy of the camera feed."""
 
     def __init__(self, config: Config, camera: Camera, stop_event: threading.Event) -> None:
         self._config = config
@@ -30,7 +31,7 @@ class OcrPreview:
         self._stop_event = stop_event
         self.annotated_feed = FrameBuffer()
         self._lock = threading.Lock()
-        self._result: Optional[ocr.OcrResult] = None
+        self._reading: Optional[ocr.Reading] = None
         self._preprocessed_png: Optional[bytes] = None
 
     def preprocessed_png(self) -> Optional[bytes]:
@@ -39,28 +40,30 @@ class OcrPreview:
 
     def start(self) -> None:
         threading.Thread(target=self._annotate_loop, name="annotate", daemon=True).start()
-        threading.Thread(target=self._ocr_loop, name="ocr", daemon=True).start()
+        threading.Thread(target=self._read_loop, name="reader", daemon=True).start()
 
     def _annotate_loop(self) -> None:
         params = [cv2.IMWRITE_JPEG_QUALITY, self._config.camera.jpeg_quality]
         while not self._stop_event.is_set():
             frame = self._camera.capture()
             with self._lock:
-                boxes = self._result.boxes if self._result else []
-            ok, jpeg = cv2.imencode(".jpg", ocr.draw_boxes(frame, boxes), params)
+                reading = self._reading
+            annotated = ocr.annotate(frame, reading) if reading else frame
+            ok, jpeg = cv2.imencode(".jpg", annotated, params)
             if ok:
                 self.annotated_feed.publish(jpeg.tobytes())
 
-    def _ocr_loop(self) -> None:
+    def _read_loop(self) -> None:
+        cfg = self._config.reader
         while not self._stop_event.is_set():
-            result = ocr.read(self._camera.capture(), self._config.ocr)
-            png = ocr.encode_png(result.image)
+            reading = ocr.read(self._camera.capture(), cfg)
+            png = ocr.encode_png(reading.image)
             with self._lock:
-                self._result = result
+                self._reading = reading
                 self._preprocessed_png = png
-            if result.text:
-                log.info("%s", result.text)
-            self._stop_event.wait(self._config.ocr.interval_seconds)
+            lines = " / ".join(line.text for line in reading.lines) or "no characters"
+            log.info("%s%s", lines, f"  ->  code {reading.code}" if reading.code else "")
+            self._stop_event.wait(cfg.preview_interval_seconds)
 
 
 def main() -> None:
@@ -69,7 +72,7 @@ def main() -> None:
     stop_event = threading.Event()
 
     with Camera(config.camera) as camera:
-        preview = OcrPreview(config, camera, stop_event)
+        preview = ReaderPreview(config, camera, stop_event)
         preview.start()
 
         app = WebApp()

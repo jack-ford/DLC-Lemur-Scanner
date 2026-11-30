@@ -10,7 +10,7 @@ OCR. Every detected code is saved to a history.
 | --- | --- |
 | `main.py` | The app: scan controller plus the web control panel |
 | `core/camera.py` | Camera capture and the live JPEG feed |
-| `core/ocr.py` | Image preprocessing and Tesseract digit reading |
+| `core/ocr.py` | Reads the code: finds the dot-matrix characters and matches them to the font |
 | `core/actuator.py` | Actuator motor driver and limit-switch cycle |
 | `core/history.py` | Saved list of detected codes |
 | `utils/config.py` | Loads and validates `config.json` |
@@ -41,7 +41,7 @@ Each part can be tested on its own:
 
 ```sh
 python -m testing.test_camera     # live feed only
-python -m testing.test_ocr        # live feed with digits boxed, and what Tesseract sees
+python -m testing.test_ocr        # live feed with characters boxed, and what the reader sees
 python -m testing.test_actuator   # press Enter for one actuator cycle
 ```
 
@@ -52,11 +52,13 @@ because only one program can use the camera and GPIO pins at a time.
 
 ```sh
 sudo apt install -y --no-install-recommends git python3-venv python3-picamera2 \
-    python3-opencv python3-numpy python3-gpiozero python3-lgpio tesseract-ocr
+    python3-opencv python3-numpy python3-gpiozero python3-lgpio
 python3 -m venv --system-site-packages .venv
 source .venv/bin/activate
-pip install pytesseract
 ```
+
+No pip packages are needed. Tesseract isn't used any more, so a Pi that already
+has `tesseract-ocr` and `pytesseract` can keep or remove them.
 
 `--system-site-packages` lets the venv use the camera, OpenCV and GPIO packages
 installed with apt.
@@ -73,31 +75,61 @@ positions (pin 1 = 3.3V, top-left). Set it to `"bcm"` to use GPIO numbers instea
 | IN2 (direction B) | 18 | 24 |
 | Limit switch (to GND, internal pull-up) | 11 | 17 |
 
-## OCR tuning
+## Reading the code
 
-`ocr.threshold` in `config.json` picks how the image is cleaned up before Tesseract reads it:
+The code is black 5×7 dot-matrix text (HD44780 LCD font) on white, for example:
 
-- `"none"` (default): grayscale red channel, upscaled and lightly blurred. Tesseract
-  turns it black-and-white itself.
-- `"adaptive"`: black-and-white here first, tuned by `threshold_block_size` and
-  `threshold_c`. Can cope better with uneven lighting, but can erase faint digits.
+```
+TROVAN UNIQUE
+0007A0CF1D
+```
 
-To see exactly what Tesseract is given, tick **Debug** under the Scan button. After
-each scan it shows, for every OCR attempt:
-- the exact image passed to Tesseract (tap it to open it full size)
-- what was read
-- every word Tesseract returned with its confidence. Words below `min_confidence`
-  are struck through.
+`core/ocr.py` reads it in four steps:
+
+1. **Ink mask.** Each pixel is compared with the average of its neighbourhood
+   (`threshold_block_px`, `threshold_offset`), so uneven lighting doesn't matter.
+2. **Characters.** The ink is grown by `dot_join_px` so each character's dots join
+   into one blob. Blobs between `min_char_height_px` and `max_char_height_px` tall
+   are characters, grouped into lines.
+3. **Font match.** Each character's 5×7 dot grid is sampled and compared with the
+   font for 0–9 and A–F. A character counts if at least `min_glyph_match`% of its
+   35 dots agree; otherwise it shows as `?`.
+4. **Code.** The first line that fully matches `code_pattern` (10 hex characters)
+   is the code. Other lines, like the header, are ignored.
+
+This replaced Tesseract, which on test images of this font read the code right at
+most 1 time in 6. It confuses the slashed `0` with `B`/`8`, and dot-matrix text in
+general.
+
+### Tuning
+
+Tick **Debug** under the Scan button. After each scan it shows, for every read:
+- the ink mask the reader analysed, with each character boxed (green = matched the
+  font, red = didn't). Tap it to open it full size.
+- each line's text, and every character's best match and score. Characters below
+  `min_glyph_match` are struck through.
+
+What to adjust, by what the mask shows:
+
+| Mask shows | Change |
+| --- | --- |
+| Characters split into several boxes | Raise `dot_join_px` |
+| Neighbouring characters merged into one box | Lower `dot_join_px` |
+| Specks or shadows counted as ink | Raise `threshold_offset` |
+| Faint dots missing | Lower `threshold_offset` |
+| Characters not boxed at all | Check `min_char_height_px` / `max_char_height_px` against their size |
 
 The setting is remembered per phone. `python -m testing.test_ocr` shows the same
-image continuously, without scanning.
+thing continuously, without scanning.
 
 ## Scan sequence
 
 1. Extend until the limit switch closes (error if not within `max_extend_seconds`).
 2. Wait `reverse_pause_seconds`, then retract for `retract_seconds`.
-3. Read up to `scan.ocr_attempts` fresh camera frames until one contains a code.
-4. Save the code to the history, or report "No code detected".
+3. Read fresh camera frames until the same code has been read `scan.required_matches`
+   times, up to `scan.read_attempts` frames.
+4. Save the code to the history. Otherwise report "Unsure" (some reads, but not
+   enough agreeing) or "No code detected".
 
 The sequence is in `ScanController._scan` in `main.py`.
 
@@ -108,6 +140,6 @@ The sequence is in `ScanController._scan` in `main.py`.
 | `GET` | `/api/state` | `busy`, `status`, `current` detection, `history_version` |
 | `GET` | `/api/history` | `version` and `entries` (newest first) |
 | `POST` | `/api/scan` | 202 when a scan starts, 409 if one is already running |
-| `GET` | `/api/debug` | Latest scan's OCR settings and attempts (text, words, confidences) |
-| `GET` | `/api/debug/image?scan=<id>&attempt=<n>` | PNG of exactly what Tesseract read on that attempt |
+| `GET` | `/api/debug` | Latest scan's reader settings and every read (lines, characters, match scores) |
+| `GET` | `/api/debug/image?scan=<id>&attempt=<n>` | PNG of the ink mask analysed on that read |
 | `GET` | `/stream.mjpg` | Live camera feed |
