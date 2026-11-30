@@ -15,9 +15,14 @@ const statusEl = document.getElementById("status");
 const scanButton = document.getElementById("scan-button");
 const historyList = document.getElementById("history");
 const historyEmpty = document.getElementById("history-empty");
+const debugToggle = document.getElementById("debug-toggle");
+const debugEl = document.getElementById("debug");
+
+const DEBUG_STORAGE_KEY = "debug";
 
 let currentPanel = -1;
 let historyVersion = null;
+let debugScanId = null;
 let pollTimer = null;
 let busy = false;
 
@@ -81,6 +86,59 @@ function renderHistory(entries) {
   historyEmpty.hidden = entries.length > 0;
 }
 
+function element(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function renderDebug(report) {
+  const s = report.settings;
+  const children = [element("p", "debug-settings",
+    `threshold: ${s.threshold} · scale: ${s.scale}× · min confidence: ${s.min_confidence}` +
+    ` · ${s.tesseract_config}`)];
+
+  if (report.attempts.length === 0) {
+    let message = "The last scan didn't reach OCR.";
+    if (report.busy) message = "Scan in progress…";
+    else if (report.scan_id === 0) message = "Run a scan to see what Tesseract is given.";
+    children.push(element("p", null, message));
+  }
+
+  report.attempts.forEach((attempt, i) => {
+    const src = `/api/debug/image?scan=${report.scan_id}&attempt=${i}`;
+    const link = element("a");
+    link.href = src;
+    link.target = "_blank";
+    const img = element("img");
+    img.src = src;
+    img.alt = `Image passed to Tesseract on attempt ${i + 1}`;
+    img.width = attempt.width;
+    img.height = attempt.height;
+    link.append(img);
+
+    const caption = element("figcaption", null,
+      `Attempt ${i + 1} · ${attempt.width}×${attempt.height} px · ` +
+      (attempt.text ? `read “${attempt.text}”` : "nothing read"));
+
+    const words = element("ul");
+    if (attempt.words.length === 0) {
+      words.append(element("li", null, "Tesseract returned no words."));
+    }
+    for (const word of attempt.words) {
+      words.append(element("li", word.accepted ? null : "rejected",
+        `${word.text} ${word.confidence}%`));
+    }
+
+    const figure = element("figure");
+    figure.append(link, caption, words);
+    children.push(figure);
+  });
+
+  debugEl.replaceChildren(...children);
+}
+
 // ---- Server -------------------------------------------------------------
 
 async function getJson(url, options) {
@@ -99,6 +157,12 @@ async function refresh() {
       const history = await getJson("/api/history");
       historyVersion = history.version;
       renderHistory(history.entries);
+    }
+    if (debugToggle.checked && !state.busy && state.scan_id !== debugScanId) {
+      const report = await getJson("/api/debug");
+      // A scan may have started since the state check; keep fetching until it's done.
+      if (!report.busy) debugScanId = report.scan_id;
+      renderDebug(report);
     }
   } catch {
     statusEl.textContent = "Can't reach the Pi. Retrying…";
@@ -120,6 +184,18 @@ scanButton.addEventListener("click", async () => {
   refresh();
 });
 
+function setDebug(on) {
+  debugToggle.checked = on;
+  debugEl.hidden = !on;
+  debugScanId = null;  // fetch the report fresh on the next refresh
+  localStorage.setItem(DEBUG_STORAGE_KEY, on ? "1" : "0");
+}
+
+debugToggle.addEventListener("change", () => {
+  setDebug(debugToggle.checked);
+  refresh();
+});
+
 document.addEventListener("visibilitychange", () => {
   updateFeed();
   if (!document.hidden) refresh();
@@ -127,5 +203,6 @@ document.addEventListener("visibilitychange", () => {
 
 // ---- Start --------------------------------------------------------------
 
+setDebug(localStorage.getItem(DEBUG_STORAGE_KEY) === "1");
 requestAnimationFrame(() => showPanel(PANEL.SCAN, false));
 refresh();

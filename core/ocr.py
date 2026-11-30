@@ -21,12 +21,19 @@ class TextBox(NamedTuple):
     w: int
     h: int
     text: str
+    confidence: float  # Tesseract's confidence, 0-100
 
 
 @dataclass(frozen=True)
 class OcrResult:
-    boxes: list[TextBox]
-    image: np.ndarray  # the preprocessed image Tesseract read
+    words: list[TextBox]   # every word Tesseract returned, confident or not
+    min_confidence: float
+    image: np.ndarray      # exactly the image passed to Tesseract
+
+    @property
+    def boxes(self) -> list[TextBox]:
+        """The words confident enough to count."""
+        return [word for word in self.words if word.confidence >= self.min_confidence]
 
     @property
     def text(self) -> str:
@@ -36,7 +43,16 @@ class OcrResult:
 def read(frame: np.ndarray, cfg: OcrConfig) -> OcrResult:
     """Read the digits in a camera frame."""
     image = preprocess(frame, cfg)
-    return OcrResult(boxes=find_text(image, cfg), image=image)
+    return OcrResult(words=find_words(image, cfg), min_confidence=cfg.min_confidence,
+                     image=image)
+
+
+def encode_png(image: np.ndarray) -> bytes:
+    """Losslessly encode an image, e.g. to show what Tesseract was given."""
+    ok, png = cv2.imencode(".png", image)
+    if not ok:
+        raise ValueError("Could not encode image as PNG.")
+    return png.tobytes()
 
 
 def preprocess(frame: np.ndarray, cfg: OcrConfig) -> np.ndarray:
@@ -60,24 +76,25 @@ def preprocess(frame: np.ndarray, cfg: OcrConfig) -> np.ndarray:
                               cv2.BORDER_CONSTANT, value=255)
 
 
-def find_text(image: np.ndarray, cfg: OcrConfig) -> list[TextBox]:
-    """Return the confidently recognized words in a preprocessed image."""
+def find_words(image: np.ndarray, cfg: OcrConfig) -> list[TextBox]:
+    """Return every word Tesseract finds in a preprocessed image."""
     data = pytesseract.image_to_data(
         image, config=cfg.tesseract_config, output_type=pytesseract.Output.DICT
     )
-    boxes = []
+    words = []
     for i, word in enumerate(data["text"]):
         word = word.strip()
-        if word and float(data["conf"][i]) >= cfg.min_confidence:
+        if word:
             # undo the padding and upscaling applied in preprocess()
-            boxes.append(TextBox(
+            words.append(TextBox(
                 x=(data["left"][i] - cfg.pad) // cfg.scale,
                 y=(data["top"][i] - cfg.pad) // cfg.scale,
                 w=data["width"][i] // cfg.scale,
                 h=data["height"][i] // cfg.scale,
                 text=word,
+                confidence=float(data["conf"][i]),
             ))
-    return boxes
+    return words
 
 
 def draw_boxes(frame: np.ndarray, boxes: list[TextBox]) -> np.ndarray:

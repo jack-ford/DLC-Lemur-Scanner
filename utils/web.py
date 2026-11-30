@@ -12,8 +12,8 @@ from contextlib import closing
 from dataclasses import dataclass
 from http import HTTPStatus, server
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, Optional, Tuple
-from urllib.parse import urlsplit
+from typing import Any, Callable, Dict, Iterator, Mapping, Optional, Tuple
+from urllib.parse import parse_qsl, urlsplit
 
 from .paths import STATIC_DIR, TEMPLATE_DIR
 
@@ -24,6 +24,12 @@ CONTENT_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
 }
+
+
+@dataclass(frozen=True)
+class Request:
+    path: str
+    query: Mapping[str, str]  # last value wins if a key repeats
 
 
 @dataclass(frozen=True)
@@ -82,7 +88,7 @@ class FrameBuffer:
                 self._viewers -= 1
 
 
-RouteHandler = Callable[[], Response]
+RouteHandler = Callable[[Request], Response]
 
 
 class WebApp:
@@ -98,11 +104,11 @@ class WebApp:
 
     def page(self, path: str, template: str) -> None:
         body = load_template(template)
-        self.get(path, lambda: html_response(body))
+        self.get(path, lambda request: html_response(body))
 
     def image(self, path: str, content_type: str, latest: Callable[[], Optional[bytes]]) -> None:
         """Serve the latest bytes from `latest()`, or 503 until there are some."""
-        def handler() -> Response:
+        def handler(request: Request) -> Response:
             data = latest()
             if data is None:
                 return json_response({"error": "Not ready yet"}, HTTPStatus.SERVICE_UNAVAILABLE)
@@ -120,7 +126,7 @@ class WebApp:
                                 or mimetypes.guess_type(file.name)[0]
                                 or "application/octet-stream")
                 response = Response(file.read_bytes(), content_type)
-                self.get(prefix + file.name, lambda r=response: r)
+                self.get(prefix + file.name, lambda request, r=response: r)
 
     def serve_until_interrupted(self, port: int) -> None:
         """Serve HTTP on `port` until Ctrl+C."""
@@ -148,7 +154,8 @@ class WebApp:
                 self._dispatch("POST")
 
             def _dispatch(self, method: str) -> None:
-                path = urlsplit(self.path).path
+                url = urlsplit(self.path)
+                path = url.path
                 if method == "GET" and path in streams:
                     self._send_stream(streams[path])
                     return
@@ -160,7 +167,7 @@ class WebApp:
                     self._send(json_response({"error": status.phrase}, status))
                     return
                 try:
-                    response = handler()
+                    response = handler(Request(path=path, query=dict(parse_qsl(url.query))))
                 except Exception:
                     log.exception("Error handling %s %s", method, path)
                     response = json_response({"error": "Internal server error"},

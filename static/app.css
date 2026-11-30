@@ -144,6 +144,72 @@ nav button[aria-current="true"] {
   opacity: 0.4;
 }
 
+/* Debug: exactly what Tesseract was given on each OCR attempt */
+.debug-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.debug-toggle input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+#debug {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 640px;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+#debug[hidden] {
+  display: none;
+}
+
+#debug .debug-settings {
+  color: var(--muted);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+#debug figure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+#debug img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+  image-rendering: pixelated;
+}
+
+#debug ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+#debug .rejected {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 /* History */
 #history {
   padding: 0;

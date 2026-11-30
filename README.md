@@ -82,7 +82,15 @@ positions (pin 1 = 3.3V, top-left). Set it to `"bcm"` to use GPIO numbers instea
 - `"adaptive"`: black-and-white here first, tuned by `threshold_block_size` and
   `threshold_c`. Can cope better with uneven lighting, but can erase faint digits.
 
-`python -m testing.test_ocr` shows exactly what Tesseract is given, so you can compare.
+To see exactly what Tesseract is given, tick **Debug** under the Scan button. After
+each scan it shows, for every OCR attempt:
+- the exact image passed to Tesseract (tap it to open it full size)
+- what was read
+- every word Tesseract returned with its confidence. Words below `min_confidence`
+  are struck through.
+
+The setting is remembered per phone. `python -m testing.test_ocr` shows the same
+image continuously, without scanning.
 
 ## Scan sequence
 
@@ -100,4 +108,6 @@ The sequence is in `ScanController._scan` in `main.py`.
 | `GET` | `/api/state` | `busy`, `status`, `current` detection, `history_version` |
 | `GET` | `/api/history` | `version` and `entries` (newest first) |
 | `POST` | `/api/scan` | 202 when a scan starts, 409 if one is already running |
+| `GET` | `/api/debug` | Latest scan's OCR settings and attempts (text, words, confidences) |
+| `GET` | `/api/debug/image?scan=<id>&attempt=<n>` | PNG of exactly what Tesseract read on that attempt |
 | `GET` | `/stream.mjpg` | Live camera feed |

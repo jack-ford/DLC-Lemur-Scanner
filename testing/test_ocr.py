@@ -54,11 +54,10 @@ class OcrPreview:
     def _ocr_loop(self) -> None:
         while not self._stop_event.is_set():
             result = ocr.read(self._camera.capture(), self._config.ocr)
-            ok, png = cv2.imencode(".png", result.image)
+            png = ocr.encode_png(result.image)
             with self._lock:
                 self._result = result
-                if ok:
-                    self._preprocessed_png = png.tobytes()
+                self._preprocessed_png = png
             if result.text:
                 log.info("%s", result.text)
             self._stop_event.wait(self._config.ocr.interval_seconds)
