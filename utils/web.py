@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, Mapping, Optional, Tuple
 from urllib.parse import parse_qsl, urlsplit
 
-from .paths import STATIC_DIR, TEMPLATE_DIR
+from .paths import STATIC_DIR
 
 log = logging.getLogger("web")
 
@@ -47,8 +47,9 @@ def json_response(data: Any, status: int = HTTPStatus.OK) -> Response:
     return Response(json.dumps(data).encode("utf-8"), "application/json", status)
 
 
-def load_template(name: str) -> bytes:
-    return (TEMPLATE_DIR / name).read_bytes()
+def load_page(name: str) -> bytes:
+    """An HTML page from the static folder."""
+    return (STATIC_DIR / name).read_bytes()
 
 
 class FrameBuffer:
@@ -102,8 +103,9 @@ class WebApp:
     def post(self, path: str, handler: RouteHandler) -> None:
         self._routes[("POST", path)] = handler
 
-    def page(self, path: str, template: str) -> None:
-        body = load_template(template)
+    def page(self, path: str, filename: str) -> None:
+        """Serve an HTML page from the static folder at `path`."""
+        body = load_page(filename)
         self.get(path, lambda request: html_response(body))
 
     def image(self, path: str, content_type: str, latest: Callable[[], Optional[bytes]]) -> None:
@@ -119,9 +121,10 @@ class WebApp:
         self._streams[path] = buffer
 
     def static_files(self, directory: Path = STATIC_DIR, prefix: str = "/static/") -> None:
-        """Serve every file in `directory` (read once, at startup)."""
+        """Serve every file in `directory` (read once, at startup). HTML pages are
+        left out: each one is served at its own path with `page()`."""
         for file in sorted(directory.iterdir()):
-            if file.is_file():
+            if file.is_file() and file.suffix != ".html":
                 content_type = (CONTENT_TYPES.get(file.suffix)
                                 or mimetypes.guess_type(file.name)[0]
                                 or "application/octet-stream")

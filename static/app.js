@@ -68,7 +68,7 @@ function renderState(state) {
   statusEl.textContent = state.status;
   scanButton.disabled = busy;
   scanButton.textContent = busy ? "Scanning…" : "Scan";
-  codeEl.textContent = state.current ? state.current.code : "";
+  codeEl.textContent = state.current ? state.current.code : "—";
   codeTimeEl.textContent = state.current ? formatTime(state.current.time) : "";
 }
 
