@@ -99,14 +99,16 @@ def read(frame: np.ndarray, cfg: ReaderConfig) -> Reading:
     skew = measure_skew(text_mask(ink, cfg), cfg.max_skew_degrees)
     ink = rotate(ink, skew)
 
-    glyphs = []
-    for blob in find_text_blobs(ink, cfg):
-        for box in split_blob(ink, blob, cfg):
-            glyph = _read_glyph(ink, box, cfg)
-            if glyph is not None:
-                glyphs.append(glyph)
+    boxes = [box for blob in find_text_blobs(ink, cfg) for box in split_blob(ink, blob, cfg)]
+    # Every character in a line has the same dot pitch, so take it from the
+    # line's typical height rather than each character's own (which a bled or
+    # faded dot can stretch or shrink).
+    lines = []
+    for row in group_rows(boxes):
+        height = float(np.median([b[3] for b in row]))
+        glyphs = [_read_glyph(ink, box, height, cfg) for box in row]
+        lines.append(Line(glyphs=glyphs, words=_words(glyphs)))
 
-    lines = group_lines(glyphs)
     pattern = re.compile(cfg.code_pattern)
     # An unmatched character ('?') can never be part of the code.
     code = next((part for line in lines for word in line.words for part in word.split("?")
@@ -243,72 +245,114 @@ def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
     return [(int(edges[i]), int(edges[i + 1])) for i in range(0, len(edges), 2)]
 
 
-def group_lines(glyphs: list[Glyph]) -> list[Line]:
-    """Group characters into lines (top to bottom), and each line into words."""
-    rows: list[list[Glyph]] = []
-    for glyph in sorted(glyphs, key=lambda g: g.y):
-        centre = glyph.y + glyph.h / 2
+def group_rows(boxes: list[tuple[int, int, int, int]]) -> list[list[tuple[int, int, int, int]]]:
+    """Group character boxes (x, y, w, h) into lines, top to bottom, each left to right."""
+    rows: list[list[tuple[int, int, int, int]]] = []
+    for box in sorted(boxes, key=lambda b: b[1]):
+        centre = box[1] + box[3] / 2
         for row in rows:
             first = row[0]
-            if first.y <= centre <= first.y + first.h:
-                row.append(glyph)
+            if first[1] <= centre <= first[1] + first[3]:
+                row.append(box)
                 break
         else:
-            rows.append([glyph])
+            rows.append([box])
 
-    lines = []
+    result = []
     for row in rows:
         # Characters in a line are all the same height; drop blobs that aren't
         # (bits of the label edge or holder that happen to sit on the same line).
-        typical = float(np.median([g.h for g in row]))
-        row = sorted((g for g in row if 0.8 * typical <= g.h <= 1.25 * typical),
-                     key=lambda g: g.x)
-        if not row:
-            continue
-        words, word = [], ""
-        for prev, glyph in zip([None] + row, row):
-            # A gap wider than about half a character height starts a new word.
-            if prev is not None and glyph.x - (prev.x + prev.w) > 0.5 * glyph.h:
-                words.append(word)
-                word = ""
-            word += glyph.char if glyph.accepted else "?"
-        words.append(word)
-        lines.append(Line(glyphs=row, words=words))
-    return lines
+        typical = float(np.median([b[3] for b in row]))
+        row = sorted((b for b in row if 0.8 * typical <= b[3] <= 1.25 * typical),
+                     key=lambda b: b[0])
+        if row:
+            result.append(row)
+    return result
 
 
-def _read_glyph(ink: np.ndarray, box: tuple[int, int, int, int],
-                cfg: ReaderConfig) -> Optional[Glyph]:
+def _words(glyphs: list[Glyph]) -> list[str]:
+    """Split a line's characters into words at gaps wider than about half a character height."""
+    words, word = [], ""
+    for prev, glyph in zip([None] + glyphs, glyphs):
+        if prev is not None and glyph.x - (prev.x + prev.w) > 0.5 * glyph.h:
+            words.append(word)
+            word = ""
+        word += glyph.char if glyph.accepted else "?"
+    words.append(word)
+    return words
+
+
+# Where to try the dot grid, relative to where the character's box puts it:
+# shifts in dot pitches, and horizontal pitch scales (dots aren't quite square,
+# and the lens or a tilted label can stretch them).
+_SHIFTS_X = np.linspace(-0.45, 0.45, 7)
+_SHIFTS_Y = np.linspace(-0.3, 0.3, 3)
+_SCALES_X = np.array([0.88, 0.94, 1.0, 1.06, 1.12])
+_SCALES_Y = np.array([0.94, 1.0, 1.06])
+_TEMPLATE_CHARS = list(TEMPLATES)
+_TEMPLATE_STACK = np.stack([TEMPLATES[c] for c in _TEMPLATE_CHARS])  # (chars, 7, 5)
+# Half the width of the window each dot is judged over, in dot pitches.
+_DOT_WINDOW = 0.3
+
+
+def _read_glyph(ink: np.ndarray, box: tuple[int, int, int, int], line_height: float,
+                cfg: ReaderConfig) -> Glyph:
+    """Match one character against the font.
+
+    The dot grid is laid out at the line's dot pitch and centred on the
+    character (every character in the font is centred in its 5 columns, even a
+    narrow "1"), then nudged around to wherever it fits each font character best.
+    Each dot is scored by how much of it is inked, not just lit/unlit, so a
+    faint or bled dot only costs part of a point. Only the ink inside the
+    character's own box counts, so a grid nudged sideways can't borrow dots
+    from the next character.
+    """
     x, y, w, h = box
-    pitch = h / HEIGHT_IN_PITCHES
-    ncols = int(np.clip(round((w - DOT_SIZE * pitch) / pitch) + 1, 1, COLS))
-    offset = (COLS - ncols) // 2  # narrow characters (like "1") sit centred
+    pitch = line_height / HEIGHT_IN_PITCHES
+    pad = int(np.ceil(pitch))
+    own = np.pad(ink[y:y + h, x:x + w].astype(np.uint8), pad)
+    integral = cv2.integral(own)
+    cx, cy = pad + (w - 1) / 2, pad + (h - 1) / 2
 
-    # How much of each dot's cell is inked. Judging the whole cell, rather than
-    # a point at its centre, tolerates boxes that are a pixel or two off.
-    region = ink[y:y + h, x:x + w].astype(np.float32)
-    row_edges = np.linspace(0, h, ROWS + 1).round().astype(int)
-    col_edges = np.linspace(0, w, ncols + 1).round().astype(int)
-    coverage = np.zeros((ROWS, COLS), dtype=np.float32)
-    for r in range(ROWS):
-        for c in range(ncols):
-            cell = region[row_edges[r]:max(row_edges[r + 1], row_edges[r] + 1),
-                          col_edges[c]:max(col_edges[c + 1], col_edges[c] + 1)]
-            coverage[r, c + offset] = cell.mean() if cell.size else 0.0
+    # Dot centres for every placement: (placements, 7, 5) arrays of x and y.
+    sx, sy, dx, dy = (a.ravel()[:, None, None] for a in
+                      np.meshgrid(_SCALES_X, _SCALES_Y, _SHIFTS_X, _SHIFTS_Y, indexing="ij"))
+    cols = (np.arange(COLS) - (COLS - 1) / 2)[None, None, :]
+    rows = (np.arange(ROWS) - (ROWS - 1) / 2)[None, :, None]
+    xs = cx + (cols * sx + dx) * pitch
+    ys = cy + (rows * sy + dy) * pitch
+    xs, ys = np.broadcast_arrays(xs, ys)
+    coverage = _window_mean(integral, xs, ys, max(1.0, _DOT_WINDOW * pitch))
 
-    # A dot is lit if most of its cell is inked; score = % of the 35 dots that agree.
-    lit = coverage > 0.5
-    scores = {char: float((lit == (template > 0)).mean()) * 100
-              for char, template in TEMPLATES.items()}
-    ranked = sorted(scores, key=scores.get, reverse=True)
-    char, runner_up = ranked[0], ranked[1]
-    match = round(scores[char], 1)
-    margin = round(scores[char] - scores[runner_up], 1)
+    # Agreement (0-35 dots) of every placement with every font character.
+    inked = coverage.sum(axis=(1, 2))[:, None]
+    lit = _TEMPLATE_STACK.sum(axis=(1, 2))[None, :]
+    both = np.einsum("prc,trc->pt", coverage, _TEMPLATE_STACK)
+    agreement = ROWS * COLS - inked - lit + 2 * both
+    scores = agreement.max(axis=0) / (ROWS * COLS) * 100
+
+    order = np.argsort(scores)[::-1]
+    char, runner_up = _TEMPLATE_CHARS[order[0]], _TEMPLATE_CHARS[order[1]]
+    match = round(float(scores[order[0]]), 1)
+    margin = round(float(scores[order[0]] - scores[order[1]]), 1)
     # Count it only if it matches well AND clearly beats the next-best character,
     # so an ambiguous character (say, C vs D) is reported as '?' rather than guessed.
     accepted = match >= cfg.min_glyph_match and margin >= cfg.min_glyph_margin
     return Glyph(x=x, y=y, w=w, h=h, char=char, match=match, runner_up=runner_up,
                  margin=margin, accepted=accepted)
+
+
+def _window_mean(integral: np.ndarray, xs: np.ndarray, ys: np.ndarray,
+                 half: float) -> np.ndarray:
+    """Fraction of inked pixels in the square of half-width `half` around each (x, y)."""
+    height, width = integral.shape[0] - 1, integral.shape[1] - 1
+    x0 = np.clip(np.round(xs - half).astype(int), 0, width)
+    x1 = np.clip(np.round(xs + half).astype(int) + 1, 0, width)
+    y0 = np.clip(np.round(ys - half).astype(int), 0, height)
+    y1 = np.clip(np.round(ys + half).astype(int) + 1, 0, height)
+    total = (integral[y1, x1] - integral[y0, x1] - integral[y1, x0] + integral[y0, x0])
+    area = np.maximum((x1 - x0) * (y1 - y0), 1)
+    return total / area
 
 
 def _annotate_ink(ink: np.ndarray, lines: list[Line]) -> np.ndarray:
