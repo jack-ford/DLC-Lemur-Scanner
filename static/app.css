@@ -108,14 +108,17 @@ nav button[aria-current="true"] {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
   width: 100%;
 }
 
+/* IDs are hex, so a monospace face keeps 0/D/B/8 easy to tell apart. */
 #code {
-  font-size: clamp(2rem, 10vw, 4rem);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: clamp(1.75rem, 8.5vw, 3.5rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
@@ -133,31 +136,111 @@ nav button[aria-current="true"] {
 }
 
 #code.under-name {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   color: var(--muted);
 }
 
-.name-button {
-  align-self: center;
-  padding: 8px 16px;
+#code-time {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+#status {
+  color: var(--muted);
+}
+
+/* Add / edit name: top right of the Scan screen, opposite the toggles. */
+#name-button {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  padding: 6px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: none;
   font-size: 0.875rem;
 }
 
+#name-button[hidden],
 .name-button[hidden] {
   display: none;
 }
 
-#name-button {
-  margin-top: 8px;
+.name-button {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  font-size: 0.8125rem;
 }
 
-#code-time,
-#status {
-  color: var(--muted);
+/* Name dialog */
+#name-dialog {
+  margin: auto;  /* the page-wide margin reset would otherwise pin it top-left */
+  width: min(92vw, 360px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: Canvas;
+  color: CanvasText;
+}
+
+#name-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+#name-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#name-dialog-title {
+  font-weight: 600;
+}
+
+#name-input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;  /* 16px+ stops iOS zooming in on focus */
+}
+
+.dialog-buttons {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+}
+
+.dialog-buttons button {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+}
+
+.dialog-buttons .primary {
+  border-color: CanvasText;
+  background: CanvasText;
+  color: Canvas;
+  font-weight: 600;
+}
+
+.dialog-buttons .danger {
+  margin-right: auto;
+  border-color: transparent;
+  color: #d33;
+}
+
+.dialog-buttons .danger[hidden] {
+  display: none;
 }
 
 #code-time:empty {
@@ -316,10 +399,7 @@ nav button[aria-current="true"] {
   font-size: 0.875rem;
 }
 
-#history .name-button {
-  padding: 4px 10px;
-  font-size: 0.8125rem;
-}
+
 
 #history-empty {
   padding-top: 32px;

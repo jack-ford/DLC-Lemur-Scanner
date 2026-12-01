@@ -43,8 +43,9 @@ Tick **Names** (under Debug, top left of the Scan screen) to show names. It's on
 default and remembered per phone. With it on:
 - A named ID shows its name in large text, with the ID underneath, on the Scan screen
   and in the History.
-- Each ID has an **Add name** button, or **Edit name** once it has one. Saving a blank
-  name removes it.
+- **Add name** (or **Edit name** once it has one) is at the top right of the Scan
+  screen, and beside each entry in the History. Editing a name also offers
+  **Delete name**.
 
 Names are kept per ID in `data/names.json`, so they survive restarts and clearing
 the history.

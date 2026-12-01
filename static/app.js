@@ -11,6 +11,10 @@ const tabs = [...document.querySelectorAll("nav button")];
 const feed = document.getElementById("feed");
 const nameEl = document.getElementById("name");
 const nameButton = document.getElementById("name-button");
+const nameDialog = document.getElementById("name-dialog");
+const nameDialogTitle = document.getElementById("name-dialog-title");
+const nameInput = document.getElementById("name-input");
+const nameDeleteButton = document.getElementById("name-delete");
 const codeEl = document.getElementById("code");
 const codeTimeEl = document.getElementById("code-time");
 const statusEl = document.getElementById("status");
@@ -101,11 +105,29 @@ function renderCurrent() {
   if (current) nameButton.textContent = nameButtonLabel(current.code);
 }
 
-async function editName(code) {
+// Ask for a name. Resolves to the new name, "" to delete it, or null if cancelled.
+function askName(code) {
   const existing = names[code] || "";
-  const value = prompt(
-    existing ? `Rename ${code} (leave blank to remove the name)` : `Name for ${code}`, existing);
-  if (value === null) return;  // cancelled
+  nameDialogTitle.textContent = existing ? `Edit name for ${code}` : `Name for ${code}`;
+  nameInput.value = existing;
+  nameDeleteButton.hidden = !existing;
+  nameDialog.returnValue = "";
+  nameDialog.showModal();
+  nameInput.focus();
+  nameInput.select();
+  return new Promise((resolve) => {
+    nameDialog.addEventListener("close", () => {
+      const action = nameDialog.returnValue;
+      if (action === "save") resolve(nameInput.value.trim());
+      else if (action === "delete") resolve("");
+      else resolve(null);
+    }, { once: true });
+  });
+}
+
+async function editName(code) {
+  const value = await askName(code);
+  if (value === null || value === (names[code] || "")) return;  // cancelled or unchanged
   try {
     const result = await getJson("/api/names", {
       method: "POST",

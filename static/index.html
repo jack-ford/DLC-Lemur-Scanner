@@ -24,11 +24,11 @@
         <label class="toggle"><input type="checkbox" id="debug-toggle"> Debug</label>
         <label class="toggle"><input type="checkbox" id="names-toggle"> Names</label>
       </div>
+      <button type="button" id="name-button" hidden>Add name</button>
       <div class="result">
         <output id="name" hidden></output>
         <output id="code">—</output>
         <p id="code-time"></p>
-        <button type="button" class="name-button" id="name-button" hidden>Add name</button>
       </div>
       <p id="status" role="status">Connecting…</p>
       <button type="button" id="scan-button" disabled>Scan</button>
@@ -41,6 +41,19 @@
       <button type="button" id="clear-history" hidden>Clear history</button>
     </section>
   </main>
+
+  <dialog id="name-dialog">
+    <form method="dialog">
+      <label for="name-input" id="name-dialog-title">Name</label>
+      <input id="name-input" maxlength="40" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+      <div class="dialog-buttons">
+        <!-- Save is first so Enter saves; CSS shows it last. -->
+        <button value="save" class="primary">Save</button>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="delete" class="danger" id="name-delete">Delete name</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="/static/app.js"></script>
 </body>
