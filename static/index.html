@@ -25,13 +25,15 @@
         <label class="toggle"><input type="checkbox" id="names-toggle"> Names</label>
       </div>
       <button type="button" id="name-button" hidden>Add name</button>
-      <div class="result">
-        <output id="name" hidden></output>
-        <output id="code">—</output>
-        <p id="code-time"></p>
+      <div class="scan-screen">
+        <div class="result">
+          <output id="name" hidden></output>
+          <output id="code">—</output>
+          <p id="code-time"></p>
+        </div>
+        <p id="status" role="status">Connecting…</p>
+        <button type="button" id="scan-button" disabled>Scan</button>
       </div>
-      <p id="status" role="status">Connecting…</p>
-      <button type="button" id="scan-button" disabled>Scan</button>
       <div id="debug" hidden></div>
     </section>
 

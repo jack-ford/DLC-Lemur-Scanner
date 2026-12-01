@@ -103,14 +103,36 @@ nav button[aria-current="true"] {
   text-align: center;
 }
 
+/* The first screenful of the Scan panel. Status and the Scan button sit at its
+   bottom; the result is centred over the whole of it, not just the space above
+   them. With Debug on, the debug output follows below. */
+.scan-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 100%;
+}
+
 .result {
-  flex: 1;
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   gap: 6px;
-  width: 100%;
+  padding: 0 8px;
+  pointer-events: none;  /* never blocks the Scan button underneath */
+}
+
+#status,
+#scan-button {
+  position: relative;  /* stack above the result layer */
 }
 
 /* IDs are hex, so a monospace face keeps 0/D/B/8 easy to tell apart. */
