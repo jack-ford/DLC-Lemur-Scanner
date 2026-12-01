@@ -120,6 +120,41 @@ nav button[aria-current="true"] {
   overflow-wrap: anywhere;
 }
 
+/* With names on, a named ID shows the name big and the ID underneath. */
+#name {
+  font-size: clamp(2rem, 10vw, 4rem);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+#name[hidden] {
+  display: none;
+}
+
+#code.under-name {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.name-button {
+  align-self: center;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  font-size: 0.875rem;
+}
+
+.name-button[hidden] {
+  display: none;
+}
+
+#name-button {
+  margin-top: 8px;
+}
+
 #code-time,
 #status {
   color: var(--muted);
@@ -146,10 +181,16 @@ nav button[aria-current="true"] {
 }
 
 /* Debug: exactly what Tesseract was given on each OCR attempt */
-.debug-toggle {
+.toggles {
   position: absolute;
   top: 8px;
   left: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.toggle {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -158,7 +199,7 @@ nav button[aria-current="true"] {
   font-size: 0.875rem;
 }
 
-.debug-toggle input {
+.toggle input {
   width: 18px;
   height: 18px;
   margin: 0;
@@ -230,23 +271,54 @@ nav button[aria-current="true"] {
 #history li {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
 }
 
+#history .history-id,
+#history .history-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#history .history-id {
+  min-width: 0;
+}
+
+#history .history-side {
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+#history .history-name,
 #history .history-code {
   font-size: 1.25rem;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
+#history .history-code {
+  font-variant-numeric: tabular-nums;
+}
+
+#history .history-name + .history-code {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 #history time {
-  flex-shrink: 0;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+#history .name-button {
+  padding: 4px 10px;
+  font-size: 0.8125rem;
 }
 
 #history-empty {

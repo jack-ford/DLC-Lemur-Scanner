@@ -20,10 +20,15 @@
     </section>
 
     <section class="panel" id="scan-panel" aria-label="Scan">
-      <label class="debug-toggle"><input type="checkbox" id="debug-toggle"> Debug</label>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="debug-toggle"> Debug</label>
+        <label class="toggle"><input type="checkbox" id="names-toggle"> Names</label>
+      </div>
       <div class="result">
+        <output id="name" hidden></output>
         <output id="code">—</output>
         <p id="code-time"></p>
+        <button type="button" class="name-button" id="name-button" hidden>Add name</button>
       </div>
       <p id="status" role="status">Connecting…</p>
       <button type="button" id="scan-button" disabled>Scan</button>

@@ -9,6 +9,8 @@ const BLANK_IMAGE = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
 const pager = document.getElementById("pager");
 const tabs = [...document.querySelectorAll("nav button")];
 const feed = document.getElementById("feed");
+const nameEl = document.getElementById("name");
+const nameButton = document.getElementById("name-button");
 const codeEl = document.getElementById("code");
 const codeTimeEl = document.getElementById("code-time");
 const statusEl = document.getElementById("status");
@@ -18,14 +20,20 @@ const historyEmpty = document.getElementById("history-empty");
 const clearHistoryButton = document.getElementById("clear-history");
 const debugToggle = document.getElementById("debug-toggle");
 const debugEl = document.getElementById("debug");
+const namesToggle = document.getElementById("names-toggle");
 
 const DEBUG_STORAGE_KEY = "debug";
+const NAMES_STORAGE_KEY = "names";
 
 let currentPanel = -1;
 let historyVersion = null;
 let debugScanId = null;
 let pollTimer = null;
 let busy = false;
+let current = null;          // the latest scan's detection, or null
+let historyEntries = [];
+let names = {};              // ID -> name
+let namesVersion = null;
 
 // ---- Panels -------------------------------------------------------------
 
@@ -68,20 +76,88 @@ function renderState(state) {
   statusEl.textContent = state.status;
   scanButton.disabled = busy;
   scanButton.textContent = busy ? "Scanning…" : "Scan";
-  codeEl.textContent = state.current ? state.current.code : "—";
-  codeTimeEl.textContent = state.current ? formatTime(state.current.time) : "";
+  current = state.current;
+  renderCurrent();
 }
 
+// ---- Names --------------------------------------------------------------
+
+function showNames() {
+  return namesToggle.checked;
+}
+
+function nameButtonLabel(code) {
+  return names[code] ? "Edit name" : "Add name";
+}
+
+function renderCurrent() {
+  const name = current && showNames() ? names[current.code] : undefined;
+  nameEl.hidden = !name;
+  nameEl.textContent = name || "";
+  codeEl.textContent = current ? current.code : "—";
+  codeEl.classList.toggle("under-name", Boolean(name));
+  codeTimeEl.textContent = current ? formatTime(current.time) : "";
+  nameButton.hidden = !current || !showNames();
+  if (current) nameButton.textContent = nameButtonLabel(current.code);
+}
+
+async function editName(code) {
+  const existing = names[code] || "";
+  const value = prompt(
+    existing ? `Rename ${code} (leave blank to remove the name)` : `Name for ${code}`, existing);
+  if (value === null) return;  // cancelled
+  try {
+    const result = await getJson("/api/names", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, name: value }),
+    });
+    if (result.name) names[code] = result.name;
+    else delete names[code];
+    namesVersion = result.version;
+    renderCurrent();
+    renderHistory(historyEntries);
+  } catch (error) {
+    statusEl.textContent = error.message;
+  }
+}
+
+nameButton.addEventListener("click", () => {
+  if (current) editName(current.code);
+});
+
+function setShowNames(on) {
+  namesToggle.checked = on;
+  localStorage.setItem(NAMES_STORAGE_KEY, on ? "1" : "0");
+  renderCurrent();
+  renderHistory(historyEntries);
+}
+
+namesToggle.addEventListener("change", () => setShowNames(namesToggle.checked));
+
+// ---- History ------------------------------------------------------------
+
 function renderHistory(entries) {
+  historyEntries = entries;
   historyList.replaceChildren(...entries.map((entry) => {
-    const item = document.createElement("li");
-    const code = document.createElement("span");
-    code.className = "history-code";
-    code.textContent = entry.code;
-    const time = document.createElement("time");
+    const id = element("div", "history-id");
+    const name = showNames() ? names[entry.code] : undefined;
+    if (name) id.append(element("span", "history-name", name));
+    id.append(element("span", "history-code", entry.code));
+
+    const side = element("div", "history-side");
+    const time = element("time", null, formatTime(entry.time));
     time.dateTime = entry.time;
-    time.textContent = formatTime(entry.time);
-    item.append(code, time);
+    side.append(time);
+    if (showNames()) {
+      const button = element("button", "name-button", nameButtonLabel(entry.code));
+      button.type = "button";
+      button.addEventListener("click", () => editName(entry.code));
+      side.append(button);
+    }
+
+    const item = element("li");
+    item.append(id, side);
     return item;
   }));
   historyEmpty.hidden = entries.length > 0;
@@ -160,6 +236,13 @@ async function refresh() {
   try {
     const state = await getJson("/api/state");
     renderState(state);
+    if (state.names_version !== namesVersion) {
+      const result = await getJson("/api/names");
+      namesVersion = result.version;
+      names = result.names;
+      renderCurrent();
+      renderHistory(historyEntries);
+    }
     if (state.history_version !== historyVersion) {
       const history = await getJson("/api/history");
       historyVersion = history.version;
@@ -225,5 +308,6 @@ document.addEventListener("visibilitychange", () => {
 // ---- Start --------------------------------------------------------------
 
 setDebug(localStorage.getItem(DEBUG_STORAGE_KEY) === "1");
+setShowNames(localStorage.getItem(NAMES_STORAGE_KEY) !== "0");  // on unless turned off
 requestAnimationFrame(() => showPanel(PANEL.SCAN, false));
 refresh();

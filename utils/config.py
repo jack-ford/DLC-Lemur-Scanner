@@ -81,6 +81,11 @@ class HistoryConfig:
 
 
 @dataclass(frozen=True)
+class NamesConfig:
+    file: Path                 # relative paths are relative to the repo root
+
+
+@dataclass(frozen=True)
 class Config:
     server: ServerConfig
     camera: CameraConfig
@@ -88,6 +93,7 @@ class Config:
     actuator: ActuatorConfig
     scan: ScanConfig
     history: HistoryConfig
+    names: NamesConfig
 
 
 def load_config(path: Path = CONFIG_PATH) -> Config:
@@ -102,6 +108,8 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         actuator["pins"] = ActuatorPins(**actuator["pins"])
         history = dict(raw["history"])
         history["file"] = ROOT_DIR / history["file"]
+        names = dict(raw["names"])
+        names["file"] = ROOT_DIR / names["file"]
 
         config = Config(
             server=ServerConfig(**raw["server"]),
@@ -110,6 +118,7 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
             actuator=ActuatorConfig(**actuator),
             scan=ScanConfig(**raw["scan"]),
             history=HistoryConfig(**history),
+            names=NamesConfig(**names),
         )
     except (KeyError, TypeError) as error:
         raise ValueError(f"Invalid config file {path}: {error}") from None

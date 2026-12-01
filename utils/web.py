@@ -19,6 +19,8 @@ from .paths import STATIC_DIR
 
 log = logging.getLogger("web")
 
+MAX_BODY_BYTES = 64 * 1024  # request bodies are small JSON; ignore anything past this
+
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -30,6 +32,11 @@ CONTENT_TYPES = {
 class Request:
     path: str
     query: Mapping[str, str]  # last value wins if a key repeats
+    body: bytes = b""
+
+    def json(self) -> Any:
+        """The body parsed as JSON. Raises ValueError if it isn't valid JSON."""
+        return json.loads(self.body.decode("utf-8") or "null")
 
 
 @dataclass(frozen=True)
@@ -151,12 +158,10 @@ class WebApp:
                 self._dispatch("GET")
 
             def do_POST(self):
-                length = int(self.headers.get("Content-Length") or 0)
-                if length:
-                    self.rfile.read(length)  # no routes take a body; drain it
-                self._dispatch("POST")
+                length = min(int(self.headers.get("Content-Length") or 0), MAX_BODY_BYTES)
+                self._dispatch("POST", self.rfile.read(length) if length else b"")
 
-            def _dispatch(self, method: str) -> None:
+            def _dispatch(self, method: str, body: bytes = b"") -> None:
                 url = urlsplit(self.path)
                 path = url.path
                 if method == "GET" and path in streams:
@@ -170,7 +175,8 @@ class WebApp:
                     self._send(json_response({"error": status.phrase}, status))
                     return
                 try:
-                    response = handler(Request(path=path, query=dict(parse_qsl(url.query))))
+                    response = handler(Request(path=path, query=dict(parse_qsl(url.query)),
+                                               body=body))
                 except Exception:
                     log.exception("Error handling %s %s", method, path)
                     response = json_response({"error": "Internal server error"},

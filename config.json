@@ -45,5 +45,8 @@
   "history": {
     "file": "data/history.json",
     "max_entries": 200
+  },
+  "names": {
+    "file": "data/names.json"
   }
 }

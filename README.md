@@ -13,12 +13,14 @@ OCR. Every detected code is saved to a history.
 | `core/ocr.py` | Reads the code: finds the dot-matrix characters and matches them to the font |
 | `core/actuator.py` | Actuator motor driver and limit-switch cycle |
 | `core/history.py` | Saved list of detected codes |
+| `core/names.py` | Saved names for IDs |
 | `utils/config.py` | Loads and validates `config.json` |
 | `utils/web.py` | Small HTTP server: pages, static files, JSON API, MJPEG streams |
 | `testing/` | Hardware tests, one per part (see below) |
 | `static/` | Web pages, styles and scripts |
 | `config.json` | Every pin, timing and tuning value |
 | `data/history.json` | Detection history, created on first scan (not in git) |
+| `data/names.json` | Names given to IDs, created when the first name is added (not in git) |
 
 ## Running
 
@@ -34,6 +36,18 @@ Then open `http://<pi-hostname>.local:8000` on your phone.
 - **Camera**: swipe right, or tap the tab, for the live feed. It only streams
   while it's on screen.
 - **History**: swipe left, or tap the tab, for past detections, newest first.
+
+### Names
+
+Tick **Names** (under Debug, top left of the Scan screen) to show names. It's on by
+default and remembered per phone. With it on:
+- A named ID shows its name in large text, with the ID underneath, on the Scan screen
+  and in the History.
+- Each ID has an **Add name** button, or **Edit name** once it has one. Saving a blank
+  name removes it.
+
+Names are kept per ID in `data/names.json`, so they survive restarts and clearing
+the history.
 
 ## Hardware tests
 
@@ -145,6 +159,9 @@ The sequence is in `ScanController._scan` in `main.py`.
 | --- | --- | --- |
 | `GET` | `/api/state` | `busy`, `status`, `current` detection, `history_version` |
 | `GET` | `/api/history` | `version` and `entries` (newest first) |
+| `POST` | `/api/history/clear` | Deletes the history |
+| `GET` | `/api/names` | `version` and `names` (ID → name) |
+| `POST` | `/api/names` | Body `{"code": "<ID>", "name": "<name>"}` sets a name; a blank name removes it |
 | `POST` | `/api/scan` | 202 when a scan starts, 409 if one is already running |
 | `GET` | `/api/debug` | Latest scan's reader settings and every read (lines, characters, match scores) |
 | `GET` | `/api/debug/image?scan=<id>&attempt=<n>` | PNG of the ink mask analysed on that read |

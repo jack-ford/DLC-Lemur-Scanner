@@ -11,6 +11,7 @@ Then open on a phone:                http://<pi-ip-address>:<port from config.js
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from collections import Counter
 from contextlib import ExitStack
@@ -21,6 +22,7 @@ from core import ocr
 from core.actuator import ActuatorError, LinearActuator
 from core.camera import Camera
 from core.history import Detection, DetectionHistory
+from core.names import MAX_NAME_LENGTH, NameBook
 from utils.config import Config, load_config
 from utils.log import setup_logging
 from utils.web import Request, Response, WebApp, json_response
@@ -32,8 +34,9 @@ class ScanController:
     """Runs one scan at a time in the background and reports its progress."""
 
     def __init__(self, config: Config, camera: Camera, actuator: LinearActuator,
-                 history: DetectionHistory) -> None:
+                 history: DetectionHistory, names: NameBook) -> None:
         self._config = config
+        self._names = names
         self._camera = camera
         self._actuator = actuator
         self._history = history
@@ -69,6 +72,8 @@ class ScanController:
             "current": current.to_dict() if current else None,
             "scan_id": scan_id,
             "history_version": self._history.version,
+            "names_version": self._names.version,
+            "max_name_length": MAX_NAME_LENGTH,
         }
 
     def debug_report(self) -> dict:
@@ -174,7 +179,8 @@ class ScanController:
         return None, "No code detected"
 
 
-def create_app(controller: ScanController, camera: Camera, history: DetectionHistory) -> WebApp:
+def create_app(config: Config, controller: ScanController, camera: Camera,
+               history: DetectionHistory, names: NameBook) -> WebApp:
     app = WebApp()
     app.page("/", "index.html")
     app.static_files()
@@ -220,6 +226,33 @@ def create_app(controller: ScanController, camera: Camera, history: DetectionHis
     app.post("/api/history/clear", post_clear_history)
     app.get("/api/debug", get_debug)
     app.get("/api/debug/image", get_debug_image)
+
+    code_pattern = re.compile(config.reader.code_pattern)
+
+    def get_names(request: Request) -> Response:
+        return json_response({"version": names.version, "names": names.all()})
+
+    def post_name(request: Request) -> Response:
+        """Body: {"code": "<ID>", "name": "<name>"}. A blank name removes it."""
+        try:
+            data = request.json()
+            code, name = data["code"], data.get("name") or ""
+            if not isinstance(code, str) or not isinstance(name, str):
+                raise TypeError
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return json_response({"error": 'Needs {"code": "...", "name": "..."}'},
+                                 HTTPStatus.BAD_REQUEST)
+        if not code_pattern.fullmatch(code):
+            return json_response({"error": f"{code!r} isn't a valid ID."}, HTTPStatus.BAD_REQUEST)
+        saved = names.set(code, name)
+        if saved:
+            log.info("Named %s %r", code, saved)
+        else:
+            log.info("Removed name for %s", code)
+        return json_response({"version": names.version, "code": code, "name": saved})
+
+    app.get("/api/names", get_names)
+    app.post("/api/names", post_name)
     return app
 
 
@@ -231,10 +264,12 @@ def main() -> None:
         camera = stack.enter_context(Camera(config.camera))
         actuator = stack.enter_context(LinearActuator(config.actuator))
         history = DetectionHistory(config.history.file, config.history.max_entries)
-        controller = ScanController(config, camera, actuator, history)
+        names = NameBook(config.names.file)
+        controller = ScanController(config, camera, actuator, history, names)
         stack.callback(controller.shutdown)  # runs first: stop the motor before closing hardware
 
-        create_app(controller, camera, history).serve_until_interrupted(config.server.port)
+        app = create_app(config, controller, camera, history, names)
+        app.serve_until_interrupted(config.server.port)
 
 
 if __name__ == "__main__":
