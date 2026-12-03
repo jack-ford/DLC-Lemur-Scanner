@@ -20,7 +20,7 @@ Our solution uses the Lemur Center's own Trovan LI-560 reader. The reader slots 
 - Keep out of the way of normal husbandry tasks
 - Be durable and easy to clean
 
-## Installation
+## Installation and use
 
 1. Lay the box flat with the top facing up.
 2. Remove the lid and insert the scanner.
@@ -29,15 +29,10 @@ Our solution uses the Lemur Center's own Trovan LI-560 reader. The reader slots 
 5. Attach the scanner box by its L brackets above a tunnel entrance, using zip ties.
 6. Connect the cable and pass it through the cage wiring.
 7. Hang the battery holder outside the cage.
-8. Connect the battery and turn it on.
-
-The scanner starts by itself when the Pi powers on.
-
-## Using the scanner
-
-1. On a phone or computer on the same network, open `http://10.194.209.59:8000`.
-2. Tap **Scan**. The box presses the reader's button and shows the lemur's ID.
-3. To make lemurs easier to recognize, add a name to an ID with **Add name**. A named ID then shows its name in large text, with the ID underneath.
+8. Connect the battery and turn it on. The scanner starts by itself.
+9. On a phone or computer on the same network, open `http://10.194.209.59:8000`.
+10. Tap **Scan**. The box presses the reader's button and shows the lemur's ID.
+11. To make lemurs easier to recognize, add a name to an ID with **Add name**. A named ID then shows its name in large text, with the ID underneath.
 
 Swipe right for the **Camera** (a live view of the reader's screen), or left for the **History** of past scans, newest first. Names are saved on the Pi, so they survive restarts and clearing the history.
 
