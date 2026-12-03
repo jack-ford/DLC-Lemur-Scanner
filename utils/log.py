@@ -1,4 +1,4 @@
-"""Logging setup shared by every entry point."""
+"""logging setup"""
 
 import logging
 

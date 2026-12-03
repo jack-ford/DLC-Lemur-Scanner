@@ -1,1 +1,1 @@
-"""Hardware libraries: camera, OCR, actuator, and detection history."""
+"""camera, ocr, actuator, history"""

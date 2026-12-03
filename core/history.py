@@ -1,4 +1,4 @@
-"""Detected codes, newest first, saved to a JSON file so they survive restarts."""
+"""detected codes, newest first, saved to json"""
 
 from __future__ import annotations
 
@@ -19,27 +19,26 @@ log = logging.getLogger("history")
 class Detection:
     id: int
     code: str
-    time: str  # ISO 8601, UTC
+    time: str  # iso 8601 utc
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
 class DetectionHistory:
-    """Thread-safe list of detections, capped at `max_entries`."""
+    """thread safe, capped at max_entries"""
 
     def __init__(self, path: Path, max_entries: int) -> None:
         self._path = path
         self._max_entries = max_entries
         self._lock = threading.Lock()
         self._entries = self._load()
-        # Starts from the clock so it never repeats across restarts, and goes up
-        # by one on every change, so clients can tell when to refetch.
+        # seeded from clock so it doesnt repeat across restarts, +1 per change
         self._revision = time.time_ns() // 1_000_000
 
     @property
     def version(self) -> int:
-        """Changes whenever the history changes."""
+        """bumps on every change"""
         with self._lock:
             return self._revision
 
@@ -65,7 +64,7 @@ class DetectionHistory:
         return detection
 
     def clear(self) -> None:
-        """Delete every detection, including from the file."""
+        """wipe everything incl file"""
         with self._lock:
             self._entries = []
             self._revision += 1
@@ -82,7 +81,7 @@ class DetectionHistory:
             return []
 
     def _save(self) -> None:
-        """Write atomically so a power cut can't leave a half-written file."""
+        """atomic write"""
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix(".tmp")
         tmp.write_text(json.dumps([d.to_dict() for d in self._entries], indent=2),

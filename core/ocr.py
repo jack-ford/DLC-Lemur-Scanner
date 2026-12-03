@@ -1,15 +1,13 @@
-"""Read the code: black 5x7 dot-matrix characters (HD44780-style font) on white.
+"""5x7 dot matrix ocr (HD44780 font), black on white
 
-1. Threshold the frame into ink and paper.
-2. Grow the ink slightly so each character's dots join into one blob. Blobs of
-   text height are text; neighbouring characters may have merged into one.
-3. Measure the text's tilt and rotate it level.
-4. Cut each blob into characters, at the lightest column near each expected
-   character boundary.
-5. Sample each character's 5x7 dot grid and match it against the font.
-6. Group characters into lines, and lines into words at wide gaps.
+1. threshold to ink mask
+2. dilate so dots join into blobs, keep text height blobs
+3. deskew
+4. split blobs into chars at lightest columns
+5. sample 5x7 grid, match against font
+6. group into lines, split words at wide gaps
 
-A run of confidently matched characters that fits `code_pattern` is the code.
+code = first run of accepted chars matching code_pattern
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ import numpy as np
 
 from utils.config import ReaderConfig
 
-# HD44780 ROM patterns for the characters a code can contain, top row first.
+# HD44780 rom patterns, top row first
 FONT = {
     "0": ("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
     "1": ("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
@@ -48,13 +46,12 @@ TEMPLATES = {
     for char, rows in FONT.items()
 }
 
-# A character is 7 dot rows tall: 6 dot pitches plus one dot (~0.8 of a pitch).
+# char height = 6 pitches + 1 dot (~0.8 pitch)
 DOT_SIZE = 0.8
 HEIGHT_IN_PITCHES = (ROWS - 1) + DOT_SIZE
-# A character cell is 6 dot columns (5 + 1 blank), so a character's ink is
-# about (4 + dot) / 6 of the distance from one character to the next.
+# cell is 6 cols (5 + 1 blank), ink is ~(4 + dot) / 6 of the char pitch
 CHAR_WIDTH_IN_PITCHES = ((COLS - 1) + DOT_SIZE) / (COLS + 1)
-# A full-width character's ink is about (4 + dot) wide by (6 + dot) tall.
+# full width char is ~(4 + dot) x (6 + dot)
 CHAR_ASPECT = ((COLS - 1) + DOT_SIZE) / HEIGHT_IN_PITCHES
 
 ACCEPTED_COLOR = (0, 200, 0)
@@ -63,22 +60,22 @@ REJECTED_COLOR = (0, 0, 255)
 
 @dataclass(frozen=True)
 class Glyph:
-    """One character, in frame pixel coordinates."""
+    """one char, frame px coords"""
     x: int
     y: int
     w: int
     h: int
     char: str
-    match: float      # % of the 35 dots that agree with the best font character
-    runner_up: str    # the next-best character
-    margin: float     # how many % points `char` beat `runner_up` by
+    match: float      # % of 35 dots agreeing with best char
+    runner_up: str    # 2nd best char
+    margin: float     # % points over runner_up
     accepted: bool    # match >= min_glyph_match and margin >= min_glyph_margin
 
 
 @dataclass(frozen=True)
 class Line:
     glyphs: list[Glyph]
-    words: list[str]  # runs of characters separated by wide gaps; '?' = no confident match
+    words: list[str]  # split on wide gaps, '?' = not accepted
 
     @property
     def text(self) -> str:
@@ -88,21 +85,19 @@ class Line:
 @dataclass(frozen=True)
 class Reading:
     lines: list[Line]
-    code: Optional[str]                    # the first word matching code_pattern
-    skew_degrees: float                    # how far the text was rotated to level it
-    image: np.ndarray = field(repr=False)  # the levelled ink mask that was read, annotated (BGR)
+    code: Optional[str]                    # first word matching code_pattern
+    skew_degrees: float                    # rotation used to level text
+    image: np.ndarray = field(repr=False)  # levelled ink mask, annotated, bgr
 
 
 def read(frame: np.ndarray, cfg: ReaderConfig) -> Reading:
-    """Read the characters in a BGR camera frame."""
+    """read chars from a bgr frame"""
     ink = find_ink(frame, cfg)
     skew = measure_skew(text_mask(ink, cfg), cfg.max_skew_degrees)
     ink = rotate(ink, skew)
 
     boxes = [box for blob in find_text_blobs(ink, cfg) for box in split_blob(ink, blob, cfg)]
-    # Every character in a line has the same dot pitch, so take it from the
-    # line's typical height rather than each character's own (which a bled or
-    # faded dot can stretch or shrink).
+    # use line median height for pitch, single chars get thrown off by bled/faded dots
     lines = []
     for row in group_rows(boxes):
         height = float(np.median([b[3] for b in row]))
@@ -110,17 +105,16 @@ def read(frame: np.ndarray, cfg: ReaderConfig) -> Reading:
         lines.append(Line(glyphs=glyphs, words=_words(glyphs)))
 
     pattern = re.compile(cfg.code_pattern)
-    # An unmatched character ('?') can never be part of the code.
+    # '?' can't be part of the code
     code = next((part for line in lines for word in line.words for part in word.split("?")
                  if pattern.fullmatch(part)), None)
     return Reading(lines=lines, code=code, skew_degrees=skew, image=_annotate_ink(ink, lines))
 
 
 def find_ink(frame: np.ndarray, cfg: ReaderConfig) -> np.ndarray:
-    """Boolean mask of dark ink on light paper.
+    """bool ink mask
 
-    Each pixel is compared with the average of its neighbourhood rather than one
-    global cutoff, so a lighting gradient across the label doesn't black out a side.
+    adaptive threshold so uneven lighting doesnt kill one side
     """
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     gray = cv2.GaussianBlur(gray, (0, 0), 1)
@@ -130,7 +124,7 @@ def find_ink(frame: np.ndarray, cfg: ReaderConfig) -> np.ndarray:
 
 
 def find_text_blobs(ink: np.ndarray, cfg: ReaderConfig) -> list[tuple[int, int, int, int]]:
-    """Bounding boxes (x, y, w, h) of text-height blobs, each one or more characters."""
+    """(x, y, w, h) of text height blobs, may be multiple chars"""
     size = 2 * cfg.dot_join_px + 1
     joined = cv2.dilate(ink.astype(np.uint8), np.ones((size, size), np.uint8))
     count, labels, stats, _ = cv2.connectedComponentsWithStats(joined, connectivity=8)
@@ -138,20 +132,20 @@ def find_text_blobs(ink: np.ndarray, cfg: ReaderConfig) -> list[tuple[int, int, 
     blobs = []
     for i in range(1, count):
         x, y, w, h, _ = (int(v) for v in stats[i])
-        # Undo the growth: tighten the box to the ink inside this blob.
+        # shrink box back to the actual ink
         ys, xs = np.nonzero(ink[y:y + h, x:x + w] & (labels[y:y + h, x:x + w] == i))
         if ys.size == 0:
             continue
         x, y = x + int(xs.min()), y + int(ys.min())
         w, h = int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1
-        # Text height, at least as wide as a "1", and not a long thin edge or shadow.
+        # text height, at least "1" wide, not a long edge/shadow
         if cfg.min_char_height_px <= h <= cfg.max_char_height_px and 0.2 * h <= w <= 12 * h:
             blobs.append((x, y, w, h))
     return blobs
 
 
 def text_mask(ink: np.ndarray, cfg: ReaderConfig) -> np.ndarray:
-    """The ink that belongs to text-height blobs, ignoring label edges and shadows."""
+    """ink from text blobs only, no edges/shadows"""
     mask = np.zeros_like(ink)
     for x, y, w, h in find_text_blobs(ink, cfg):
         mask[y:y + h, x:x + w] = ink[y:y + h, x:x + w]
@@ -159,7 +153,7 @@ def text_mask(ink: np.ndarray, cfg: ReaderConfig) -> np.ndarray:
 
 
 def measure_skew(mask: np.ndarray, max_degrees: float, step: float = 0.5) -> float:
-    """The rotation (degrees) that makes text rows sharpest, i.e. levels the text."""
+    """angle (deg) that makes row profile sharpest"""
     if not mask.any() or max_degrees <= 0:
         return 0.0
     small = cv2.resize(mask.astype(np.uint8) * 255, (mask.shape[1] // 2, mask.shape[0] // 2),
@@ -174,7 +168,7 @@ def measure_skew(mask: np.ndarray, max_degrees: float, step: float = 0.5) -> flo
 
 
 def rotate(mask: np.ndarray, degrees: float) -> np.ndarray:
-    """Rotate a boolean mask about its centre (positive = counter-clockwise)."""
+    """rotate bool mask about centre, + = ccw"""
     if degrees == 0:
         return mask
     h, w = mask.shape
@@ -185,18 +179,15 @@ def rotate(mask: np.ndarray, degrees: float) -> np.ndarray:
 
 def split_blob(ink: np.ndarray, blob: tuple[int, int, int, int],
                cfg: ReaderConfig) -> list[tuple[int, int, int, int]]:
-    """Cut a blob into its characters; each box is tightened to that character's ink.
+    """split blob into char boxes
 
-    Characters are separated by blank columns in the ink, even when growing the
-    ink has joined them into one blob, so cut there first. Pieces that are
-    still too wide for one character really do touch, so cut those on a grid.
+    cut at blank columns first, anything still too wide gets grid cut
     """
     x, y, w, h = blob
     columns = ink[y:y + h, x:x + w].sum(axis=0)
     max_char_width = 1.2 * CHAR_ASPECT * h
 
-    # Pieces between blank columns. Rejoin neighbours that together are no wider
-    # than one character: those are dot columns of the same character.
+    # rejoin pieces that fit in one char width (same char, gap between dot cols)
     pieces: list[list[int]] = []
     for left, right in _runs(columns > 0):
         if pieces and right - pieces[-1][0] <= max_char_width:
@@ -222,8 +213,7 @@ def split_blob(ink: np.ndarray, blob: tuple[int, int, int, int],
 
 def _grid_cut(columns: np.ndarray, left: int, right: int, h: int,
               cfg: ReaderConfig) -> list[tuple[int, int]]:
-    """Cut touching characters on an even grid (the font is monospaced), letting
-    each cut move a little to the lightest column between cells."""
+    """even grid cut for touching chars, each cut snaps to nearby lightest column"""
     width = right - left
     expected_pitch = cfg.char_pitch_ratio * h
     count = max(1, round((width - CHAR_WIDTH_IN_PITCHES * expected_pitch) / expected_pitch) + 1)
@@ -239,14 +229,14 @@ def _grid_cut(columns: np.ndarray, left: int, right: int, h: int,
 
 
 def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
-    """(start, end) index pairs of each run of True values, end exclusive."""
+    """(start, end) of each True run, end exclusive"""
     padded = np.concatenate(([False], mask, [False]))
     edges = np.flatnonzero(padded[1:] != padded[:-1])
     return [(int(edges[i]), int(edges[i + 1])) for i in range(0, len(edges), 2)]
 
 
 def group_rows(boxes: list[tuple[int, int, int, int]]) -> list[list[tuple[int, int, int, int]]]:
-    """Group character boxes (x, y, w, h) into lines, top to bottom, each left to right."""
+    """group boxes into lines, top to bottom, left to right"""
     rows: list[list[tuple[int, int, int, int]]] = []
     for box in sorted(boxes, key=lambda b: b[1]):
         centre = box[1] + box[3] / 2
@@ -260,8 +250,7 @@ def group_rows(boxes: list[tuple[int, int, int, int]]) -> list[list[tuple[int, i
 
     result = []
     for row in rows:
-        # Characters in a line are all the same height; drop blobs that aren't
-        # (bits of the label edge or holder that happen to sit on the same line).
+        # drop blobs that arent line height (label edge, holder etc)
         typical = float(np.median([b[3] for b in row]))
         row = sorted((b for b in row if 0.8 * typical <= b[3] <= 1.25 * typical),
                      key=lambda b: b[0])
@@ -271,7 +260,7 @@ def group_rows(boxes: list[tuple[int, int, int, int]]) -> list[list[tuple[int, i
 
 
 def _words(glyphs: list[Glyph]) -> list[str]:
-    """Split a line's characters into words at gaps wider than about half a character height."""
+    """split words at gaps > half char height"""
     words, word = [], ""
     for prev, glyph in zip([None] + glyphs, glyphs):
         if prev is not None and glyph.x - (prev.x + prev.w) > 0.5 * glyph.h:
@@ -282,30 +271,23 @@ def _words(glyphs: list[Glyph]) -> list[str]:
     return words
 
 
-# Where to try the dot grid, relative to where the character's box puts it:
-# shifts in dot pitches, and horizontal pitch scales (dots aren't quite square,
-# and the lens or a tilted label can stretch them).
+# grid placements to try: shifts in pitches + scales (dots not square, lens/tilt stretch)
 _SHIFTS_X = np.linspace(-0.45, 0.45, 7)
 _SHIFTS_Y = np.linspace(-0.3, 0.3, 3)
 _SCALES_X = np.array([0.88, 0.94, 1.0, 1.06, 1.12])
 _SCALES_Y = np.array([0.94, 1.0, 1.06])
 _TEMPLATE_CHARS = list(TEMPLATES)
 _TEMPLATE_STACK = np.stack([TEMPLATES[c] for c in _TEMPLATE_CHARS])  # (chars, 7, 5)
-# Half the width of the window each dot is judged over, in dot pitches.
+# half width of each dot sample window, in pitches
 _DOT_WINDOW = 0.3
 
 
 def _read_glyph(ink: np.ndarray, box: tuple[int, int, int, int], line_height: float,
                 cfg: ReaderConfig) -> Glyph:
-    """Match one character against the font.
+    """match one char against the font
 
-    The dot grid is laid out at the line's dot pitch and centred on the
-    character (every character in the font is centred in its 5 columns, even a
-    narrow "1"), then nudged around to wherever it fits each font character best.
-    Each dot is scored by how much of it is inked, not just lit/unlit, so a
-    faint or bled dot only costs part of a point. Only the ink inside the
-    character's own box counts, so a grid nudged sideways can't borrow dots
-    from the next character.
+    grid centred on the box at line pitch, nudged to best fit per char
+    dots scored by ink coverage (partial credit), only own box ink counts
     """
     x, y, w, h = box
     pitch = line_height / HEIGHT_IN_PITCHES
@@ -314,7 +296,7 @@ def _read_glyph(ink: np.ndarray, box: tuple[int, int, int, int], line_height: fl
     integral = cv2.integral(own)
     cx, cy = pad + (w - 1) / 2, pad + (h - 1) / 2
 
-    # Dot centres for every placement: (placements, 7, 5) arrays of x and y.
+    # dot centres per placement, (placements, 7, 5)
     sx, sy, dx, dy = (a.ravel()[:, None, None] for a in
                       np.meshgrid(_SCALES_X, _SCALES_Y, _SHIFTS_X, _SHIFTS_Y, indexing="ij"))
     cols = (np.arange(COLS) - (COLS - 1) / 2)[None, None, :]
@@ -324,7 +306,7 @@ def _read_glyph(ink: np.ndarray, box: tuple[int, int, int, int], line_height: fl
     xs, ys = np.broadcast_arrays(xs, ys)
     coverage = _window_mean(integral, xs, ys, max(1.0, _DOT_WINDOW * pitch))
 
-    # Agreement (0-35 dots) of every placement with every font character.
+    # agreement 0-35 for each placement x char
     inked = coverage.sum(axis=(1, 2))[:, None]
     lit = _TEMPLATE_STACK.sum(axis=(1, 2))[None, :]
     both = np.einsum("prc,trc->pt", coverage, _TEMPLATE_STACK)
@@ -335,8 +317,7 @@ def _read_glyph(ink: np.ndarray, box: tuple[int, int, int, int], line_height: fl
     char, runner_up = _TEMPLATE_CHARS[order[0]], _TEMPLATE_CHARS[order[1]]
     match = round(float(scores[order[0]]), 1)
     margin = round(float(scores[order[0]] - scores[order[1]]), 1)
-    # Count it only if it matches well AND clearly beats the next-best character,
-    # so an ambiguous character (say, C vs D) is reported as '?' rather than guessed.
+    # needs good match AND clear margin, otherwise '?' (e.g. C vs D)
     accepted = match >= cfg.min_glyph_match and margin >= cfg.min_glyph_margin
     return Glyph(x=x, y=y, w=w, h=h, char=char, match=match, runner_up=runner_up,
                  margin=margin, accepted=accepted)
@@ -344,7 +325,7 @@ def _read_glyph(ink: np.ndarray, box: tuple[int, int, int, int], line_height: fl
 
 def _window_mean(integral: np.ndarray, xs: np.ndarray, ys: np.ndarray,
                  half: float) -> np.ndarray:
-    """Fraction of inked pixels in the square of half-width `half` around each (x, y)."""
+    """ink fraction in square of half width `half` around each point"""
     height, width = integral.shape[0] - 1, integral.shape[1] - 1
     x0 = np.clip(np.round(xs - half).astype(int), 0, width)
     x1 = np.clip(np.round(xs + half).astype(int) + 1, 0, width)
@@ -365,8 +346,7 @@ def _annotate_ink(ink: np.ndarray, lines: list[Line]) -> np.ndarray:
 
 
 def annotate(frame: np.ndarray, reading: Reading) -> np.ndarray:
-    """The camera frame levelled like the reading, with each character boxed and
-    the code (or what was read) written on."""
+    """levelled frame with char boxes and code/text label"""
     h, w = frame.shape[:2]
     annotated = frame.copy()
     if reading.skew_degrees:
@@ -383,7 +363,7 @@ def annotate(frame: np.ndarray, reading: Reading) -> np.ndarray:
 
 
 def encode_png(image: np.ndarray) -> bytes:
-    """Losslessly encode an image, e.g. to show what the reader analysed."""
+    """png encode"""
     ok, png = cv2.imencode(".png", image)
     if not ok:
         raise ValueError("Could not encode image as PNG.")

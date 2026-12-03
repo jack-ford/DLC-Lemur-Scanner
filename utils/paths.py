@@ -1,4 +1,4 @@
-"""Well-known locations inside the repo."""
+"""repo paths"""
 
 from pathlib import Path
 

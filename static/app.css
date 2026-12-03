@@ -33,7 +33,7 @@ button {
   touch-action: manipulation;
 }
 
-/* View tabs: they also show which panel a swipe landed on. */
+/* tabs, also show which panel is active */
 nav {
   display: flex;
   padding-top: env(safe-area-inset-top);
@@ -53,7 +53,7 @@ nav button[aria-current="true"] {
   font-weight: 600;
 }
 
-/* Swipeable panels: native horizontal scrolling, snapped one panel at a time. */
+/* swipe panels, native scroll snap */
 #pager {
   flex: 1;
   display: flex;
@@ -77,7 +77,7 @@ nav button[aria-current="true"] {
   padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
 }
 
-/* Camera */
+/* camera */
 #camera-panel {
   display: flex;
   align-items: center;
@@ -93,7 +93,7 @@ nav button[aria-current="true"] {
   object-fit: contain;
 }
 
-/* Scan */
+/* scan */
 #scan-panel {
   position: relative;
   display: flex;
@@ -103,9 +103,7 @@ nav button[aria-current="true"] {
   text-align: center;
 }
 
-/* The first screenful of the Scan panel. Status and the Scan button sit at its
-   bottom; the result is centred over the whole of it, not just the space above
-   them. With Debug on, the debug output follows below. */
+/* first screen of scan panel, result centred over the whole thing, debug goes below */
 .scan-screen {
   position: relative;
   display: flex;
@@ -127,15 +125,15 @@ nav button[aria-current="true"] {
   align-items: center;
   gap: 6px;
   padding: 0 8px;
-  pointer-events: none;  /* never blocks the Scan button underneath */
+  pointer-events: none;  /* dont block scan button */
 }
 
 #status,
 #scan-button {
-  position: relative;  /* stack above the result layer */
+  position: relative;  /* above result layer */
 }
 
-/* IDs are hex, so a monospace face keeps 0/D/B/8 easy to tell apart. */
+/* monospace so 0/D/B/8 are easy to tell apart */
 #code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: clamp(1.75rem, 8.5vw, 3.5rem);
@@ -145,7 +143,7 @@ nav button[aria-current="true"] {
   overflow-wrap: anywhere;
 }
 
-/* With names on, a named ID shows the name big and the ID underneath. */
+/* named ID: name big, ID underneath */
 #name {
   font-size: clamp(2rem, 10vw, 4rem);
   font-weight: 700;
@@ -174,7 +172,7 @@ nav button[aria-current="true"] {
   color: var(--muted);
 }
 
-/* Add / edit name: top right of the Scan screen, opposite the toggles. */
+/* add/edit name button, top right */
 #name-button {
   position: absolute;
   top: 10px;
@@ -199,9 +197,9 @@ nav button[aria-current="true"] {
   font-size: 0.8125rem;
 }
 
-/* Name dialog */
+/* name dialog */
 #name-dialog {
-  margin: auto;  /* the page-wide margin reset would otherwise pin it top-left */
+  margin: auto;  /* undo global margin reset */
   width: min(92vw, 360px);
   padding: 20px;
   border: 1px solid var(--line);
@@ -232,7 +230,7 @@ nav button[aria-current="true"] {
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 1rem;  /* 16px+ stops iOS zooming in on focus */
+  font-size: 1rem;  /* 16px+ stops ios zoom on focus */
 }
 
 .dialog-buttons {
@@ -285,7 +283,7 @@ nav button[aria-current="true"] {
   opacity: 0.4;
 }
 
-/* Debug: exactly what Tesseract was given on each OCR attempt */
+/* toggles */
 .toggles {
   position: absolute;
   top: 8px;
@@ -367,7 +365,7 @@ nav button[aria-current="true"] {
   text-decoration: line-through;
 }
 
-/* History */
+/* history */
 #history {
   padding: 0;
   list-style: none;

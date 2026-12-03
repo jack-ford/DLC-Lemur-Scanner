@@ -1,4 +1,4 @@
-"""Linear actuator with a limit switch at the end of its extend stroke."""
+"""linear actuator + limit switch"""
 
 from __future__ import annotations
 
@@ -15,11 +15,11 @@ log = logging.getLogger("actuator")
 
 
 class ActuatorError(RuntimeError):
-    """A cycle couldn't start or finish; the motor has been stopped."""
+    """cycle failed, motor already stopped"""
 
 
 class LinearActuator:
-    """Drives one actuator through ENA (PWM speed) and IN1/IN2 (direction)."""
+    """ENA = pwm speed, IN1/IN2 = direction"""
 
     def __init__(self, cfg: ActuatorConfig) -> None:
         self.config = cfg
@@ -58,12 +58,9 @@ class LinearActuator:
             device.close()
 
     def run_cycle(self, cancel: Optional[threading.Event] = None) -> bool:
-        """Extend until the limit switch is hit, pause, then retract.
+        """extend to limit, pause, retract
 
-        Returns True when the cycle finished, or False if `cancel` was set
-        part-way (the motor is stopped either way). Raises ActuatorError if a
-        cycle is already running, the switch is already pressed, or the switch
-        isn't reached within max_extend_seconds.
+        False if cancelled. ActuatorError if busy, switch already pressed, or limit timeout
         """
         if not self._cycle_lock.acquire(blocking=False):
             raise ActuatorError("The actuator is already running.")
@@ -101,7 +98,7 @@ class LinearActuator:
         return True
 
     def _drive(self, forward: bool, speed: Optional[float]) -> None:
-        self.stop()  # never switch direction while powered
+        self.stop()  # dont flip direction while powered
         self._in1.value = forward
         self._in2.value = not forward
         self._ena.value = self.config.speed if speed is None else speed

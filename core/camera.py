@@ -1,4 +1,4 @@
-"""Raspberry Pi camera: continuous capture, fresh-frame grabs, and a live JPEG feed."""
+"""pi camera capture + live jpeg feed"""
 
 from __future__ import annotations
 
@@ -19,10 +19,9 @@ log = logging.getLogger("camera")
 
 
 class Camera:
-    """Captures frames on a background thread.
+    """background capture thread
 
-    `capture()` hands out frames for processing, and `feed` carries JPEGs for
-    a live view. JPEGs are only encoded while someone is watching the feed.
+    capture() for processing, feed for live view (only encodes when someone's watching)
     """
 
     def __init__(self, cfg: CameraConfig) -> None:
@@ -62,7 +61,7 @@ class Camera:
         self._picam2.close()
 
     def capture(self, timeout: float = 2.0) -> np.ndarray:
-        """Return the next frame captured after this call, never an older one."""
+        """next fresh frame, never a stale one"""
         with self._new_frame:
             seq = self._frame_seq
             if not self._new_frame.wait_for(lambda: self._frame_seq != seq, timeout):

@@ -1,4 +1,4 @@
-"""Typed access to the settings in config.json."""
+"""config.json loader"""
 
 from __future__ import annotations
 
@@ -23,66 +23,66 @@ class CameraConfig:
     resolution: tuple[int, int]
     hflip: bool
     vflip: bool
-    autofocus_mode: int        # 2 = continuous (Camera Module 3 only)
-    jpeg_quality: int          # live feed quality, 0-100
-    stream_max_fps: float      # cap on live feed frame rate, to spare the CPU
+    autofocus_mode: int        # 2 = continuous (cam module 3 only)
+    jpeg_quality: int          # 0-100
+    stream_max_fps: float      # live feed fps cap
 
 
 @dataclass(frozen=True)
 class ReaderConfig:
-    """How the code is read off the label (see core/ocr.py)."""
-    threshold_block_px: int    # neighbourhood (px) each pixel is compared against
-    threshold_offset: int      # how much darker than its neighbourhood ink must be
-    dot_join_px: int           # grow ink by this much so a character's dots join up
-    min_char_height_px: int    # ignore blobs shorter than this (specks)
-    max_char_height_px: int    # ignore blobs taller than this (edges, shadows)
-    char_pitch_ratio: float    # distance between characters, as a fraction of their height
-    max_skew_degrees: float    # straighten text tilted by up to this much
-    min_glyph_match: float     # % of a character's 35 dots that must match the font
-    min_glyph_margin: float    # % points it must beat the next-best character by (1 dot = 2.9)
-    code_pattern: str          # regex a whole word must match to count as the code
-    preview_interval_seconds: float  # how often the reader hardware test re-reads
+    """ocr settings, see core/ocr.py"""
+    threshold_block_px: int    # adaptive threshold window px
+    threshold_offset: int      # how much darker than surroundings ink must be
+    dot_join_px: int           # dilate amount to join dots
+    min_char_height_px: int    # smaller = specks
+    max_char_height_px: int    # bigger = edges/shadows
+    char_pitch_ratio: float    # char spacing / char height
+    max_skew_degrees: float    # max deskew
+    min_glyph_match: float     # % of 35 dots that must match
+    min_glyph_margin: float    # % points over runner up (1 dot = 2.9)
+    code_pattern: str          # regex for a valid code
+    preview_interval_seconds: float  # test_ocr re-read interval
 
 
 @dataclass(frozen=True)
 class ActuatorPins:
-    ena: int    # motor driver enable / speed (PWM)
-    in1: int    # direction A
-    in2: int    # direction B
-    limit: int  # limit switch at the end of the extend stroke (wired to GND)
+    ena: int    # enable / speed (pwm)
+    in1: int    # dir A
+    in2: int    # dir B
+    limit: int  # limit switch, wired to GND
 
 
 @dataclass(frozen=True)
 class ActuatorConfig:
-    pin_numbering: str         # "physical" (header position) or "bcm" (GPIO number)
+    pin_numbering: str         # "physical" or "bcm"
     pins: ActuatorPins
     pwm_frequency: int
     speed: float               # 0.0-1.0
-    max_extend_seconds: float  # give up if the limit switch isn't reached
+    max_extend_seconds: float  # timeout for hitting limit
     retract_seconds: float
     reverse_pause_seconds: float
     limit_poll_seconds: float
 
     def pin(self, number: int) -> PinId:
-        """Translate a configured pin number into a gpiozero pin identifier."""
+        """config pin -> gpiozero pin id"""
         return f"BOARD{number}" if self.pin_numbering == "physical" else number
 
 
 @dataclass(frozen=True)
 class ScanConfig:
-    read_attempts: int         # most frames to read before giving up
-    required_matches: int      # identical reads needed before a code is accepted
+    read_attempts: int         # max frames per scan
+    required_matches: int      # matching reads needed to accept
 
 
 @dataclass(frozen=True)
 class HistoryConfig:
-    file: Path                 # relative paths are relative to the repo root
+    file: Path                 # relative to repo root
     max_entries: int
 
 
 @dataclass(frozen=True)
 class NamesConfig:
-    file: Path                 # relative paths are relative to the repo root
+    file: Path                 # relative to repo root
 
 
 @dataclass(frozen=True)
@@ -97,7 +97,7 @@ class Config:
 
 
 def load_config(path: Path = CONFIG_PATH) -> Config:
-    """Read and validate the JSON config file."""
+    """load + validate config"""
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
 

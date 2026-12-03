@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Hardware test: camera only. Serves the live feed, for checking focus and framing.
+"""camera only test, live feed for focus/framing
 
-Run on the Pi, from the repo root:   python3 -m testing.test_camera
-Then open:                           http://<pi-ip-address>:<port from config.json>
+run from repo root:   python3 -m testing.test_camera
+open:                 http://<pi-ip>:<port from config.json>
 """
 
 from core.camera import Camera

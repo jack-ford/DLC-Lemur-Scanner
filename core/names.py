@@ -1,4 +1,4 @@
-"""Names given to IDs, saved to a JSON file so they survive restarts."""
+"""ID -> name, saved to json"""
 
 from __future__ import annotations
 
@@ -16,14 +16,13 @@ MAX_NAME_LENGTH = 40
 
 
 class NameBook:
-    """Thread-safe mapping of ID -> name."""
+    """thread safe ID -> name"""
 
     def __init__(self, path: Path) -> None:
         self._path = path
         self._lock = threading.Lock()
         self._names = self._load()
-        # Starts from the clock so it never repeats across restarts, and goes up
-        # by one on every change, so clients can tell when to refetch.
+        # seeded from clock so it doesnt repeat across restarts, +1 per change
         self._revision = time.time_ns() // 1_000_000
 
     @property
@@ -40,7 +39,7 @@ class NameBook:
             return self._names.get(code)
 
     def set(self, code: str, name: str) -> Optional[str]:
-        """Name an ID, or remove its name if `name` is blank. Returns the saved name."""
+        """set name, blank removes it. returns saved name"""
         name = " ".join(name.split())[:MAX_NAME_LENGTH]
         with self._lock:
             if name:
@@ -62,7 +61,7 @@ class NameBook:
             return {}
 
     def _save(self) -> None:
-        """Write atomically so a power cut can't leave a half-written file."""
+        """atomic write"""
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self._names, indent=2, sort_keys=True), encoding="utf-8")

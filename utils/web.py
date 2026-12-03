@@ -1,5 +1,4 @@
-"""A small HTTP app on the standard library: pages, static files, JSON routes
-and MJPEG streams. Enough for a LAN-only control panel, with no extra packages."""
+"""stdlib http server: pages, static files, json routes, mjpeg streams"""
 
 from __future__ import annotations
 
@@ -19,7 +18,7 @@ from .paths import STATIC_DIR
 
 log = logging.getLogger("web")
 
-MAX_BODY_BYTES = 64 * 1024  # request bodies are small JSON; ignore anything past this
+MAX_BODY_BYTES = 64 * 1024  # bodies are tiny json, cap it
 
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -31,11 +30,11 @@ CONTENT_TYPES = {
 @dataclass(frozen=True)
 class Request:
     path: str
-    query: Mapping[str, str]  # last value wins if a key repeats
+    query: Mapping[str, str]  # last value wins on repeats
     body: bytes = b""
 
     def json(self) -> Any:
-        """The body parsed as JSON. Raises ValueError if it isn't valid JSON."""
+        """parse body as json, ValueError if bad"""
         return json.loads(self.body.decode("utf-8") or "null")
 
 
@@ -55,12 +54,12 @@ def json_response(data: Any, status: int = HTTPStatus.OK) -> Response:
 
 
 def load_page(name: str) -> bytes:
-    """An HTML page from the static folder."""
+    """html page from static/"""
     return (STATIC_DIR / name).read_bytes()
 
 
 class FrameBuffer:
-    """The newest JPEG frame of a live feed, shared with every client watching it."""
+    """latest jpeg frame, shared by all viewers"""
 
     def __init__(self) -> None:
         self._frame: Optional[bytes] = None
@@ -70,7 +69,7 @@ class FrameBuffer:
 
     @property
     def has_viewers(self) -> bool:
-        """True while anyone is watching, so producers can skip encoding otherwise."""
+        """lets producers skip encoding when nobody is watching"""
         return self._viewers > 0
 
     def publish(self, jpeg: bytes) -> None:
@@ -80,7 +79,7 @@ class FrameBuffer:
             self._changed.notify_all()
 
     def frames(self, idle_timeout: float = 5.0) -> Iterator[bytes]:
-        """Yield each new frame as it's published. Counts as a viewer until closed."""
+        """yield new frames, counts as a viewer until closed"""
         with self._changed:
             self._viewers += 1
             seen = self._seq
@@ -111,12 +110,12 @@ class WebApp:
         self._routes[("POST", path)] = handler
 
     def page(self, path: str, filename: str) -> None:
-        """Serve an HTML page from the static folder at `path`."""
+        """serve static html page at path"""
         body = load_page(filename)
         self.get(path, lambda request: html_response(body))
 
     def image(self, path: str, content_type: str, latest: Callable[[], Optional[bytes]]) -> None:
-        """Serve the latest bytes from `latest()`, or 503 until there are some."""
+        """serve latest() bytes, 503 until ready"""
         def handler(request: Request) -> Response:
             data = latest()
             if data is None:
@@ -128,8 +127,7 @@ class WebApp:
         self._streams[path] = buffer
 
     def static_files(self, directory: Path = STATIC_DIR, prefix: str = "/static/") -> None:
-        """Serve every file in `directory` (read once, at startup). HTML pages are
-        left out: each one is served at its own path with `page()`."""
+        """serve non html files in directory, read once at startup"""
         for file in sorted(directory.iterdir()):
             if file.is_file() and file.suffix != ".html":
                 content_type = (CONTENT_TYPES.get(file.suffix)
@@ -139,7 +137,7 @@ class WebApp:
                 self.get(prefix + file.name, lambda request, r=response: r)
 
     def serve_until_interrupted(self, port: int) -> None:
-        """Serve HTTP on `port` until Ctrl+C."""
+        """serve until ctrl+c"""
         httpd = _ThreadingHTTPServer(("", port), self._make_handler())
         try:
             log.info("Serving on http://0.0.0.0:%d  (Ctrl+C to stop)", port)
@@ -209,10 +207,10 @@ class WebApp:
                             self.wfile.write(frame)
                             self.wfile.write(b"\r\n")
                     except (BrokenPipeError, ConnectionResetError):
-                        pass  # client closed the page
+                        pass  # client left
 
             def log_message(self, *args):
-                pass  # keep the terminal quiet
+                pass  # quiet
 
         return RequestHandler
 

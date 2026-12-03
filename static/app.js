@@ -34,14 +34,14 @@ let historyVersion = null;
 let debugScanId = null;
 let pollTimer = null;
 let busy = false;
-let current = null;          // the latest scan's detection, or null
+let current = null;          // latest detection or null
 let historyEntries = [];
 let names = {};              // ID -> name
 let namesVersion = null;
 
-// ---- Panels -------------------------------------------------------------
+// ---- panels -------------------------------------------------------------
 
-// A smooth scroll updates the current panel through the scroll listener as it lands.
+// scroll listener updates current panel when it lands
 function showPanel(index, smooth) {
   pager.scrollTo({ left: index * pager.clientWidth, behavior: smooth ? "smooth" : "instant" });
   if (!smooth) setCurrentPanel(index);
@@ -54,7 +54,7 @@ function setCurrentPanel(index) {
   updateFeed();
 }
 
-// Only stream video while the camera panel is on screen, to spare the Pi.
+// only stream while camera panel is visible
 function updateFeed() {
   const watching = currentPanel === PANEL.CAMERA && !document.hidden;
   const src = watching ? STREAM_URL : BLANK_IMAGE;
@@ -69,7 +69,7 @@ tabs.forEach((tab, i) => tab.addEventListener("click", () => showPanel(i, true))
 
 window.addEventListener("resize", () => showPanel(currentPanel, false));
 
-// ---- Rendering ----------------------------------------------------------
+// ---- rendering ----------------------------------------------------------
 
 function formatTime(iso) {
   return new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -84,7 +84,7 @@ function renderState(state) {
   renderCurrent();
 }
 
-// ---- Names --------------------------------------------------------------
+// ---- names --------------------------------------------------------------
 
 function showNames() {
   return namesToggle.checked;
@@ -105,7 +105,7 @@ function renderCurrent() {
   if (current) nameButton.textContent = nameButtonLabel(current.code);
 }
 
-// Ask for a name. Resolves to the new name, "" to delete it, or null if cancelled.
+// prompt for name: new name, "" to delete, null if cancelled
 function askName(code) {
   const existing = names[code] || "";
   nameDialogTitle.textContent = existing ? `Edit name for ${code}` : `Name for ${code}`;
@@ -127,7 +127,7 @@ function askName(code) {
 
 async function editName(code) {
   const value = await askName(code);
-  if (value === null || value === (names[code] || "")) return;  // cancelled or unchanged
+  if (value === null || value === (names[code] || "")) return;  // cancelled/unchanged
   try {
     const result = await getJson("/api/names", {
       method: "POST",
@@ -157,7 +157,7 @@ function setShowNames(on) {
 
 namesToggle.addEventListener("change", () => setShowNames(namesToggle.checked));
 
-// ---- History ------------------------------------------------------------
+// ---- history ------------------------------------------------------------
 
 function renderHistory(entries) {
   historyEntries = entries;
@@ -244,7 +244,7 @@ function renderDebug(report) {
   debugEl.replaceChildren(...children);
 }
 
-// ---- Server -------------------------------------------------------------
+// ---- server -------------------------------------------------------------
 
 async function getJson(url, options) {
   const response = await fetch(url, { cache: "no-store", ...options });
@@ -272,7 +272,7 @@ async function refresh() {
     }
     if (debugToggle.checked && !state.busy && state.scan_id !== debugScanId) {
       const report = await getJson("/api/debug");
-      // A scan may have started since the state check; keep fetching until it's done.
+      // scan may have started since last check, keep polling
       if (!report.busy) debugScanId = report.scan_id;
       renderDebug(report);
     }
@@ -313,7 +313,7 @@ clearHistoryButton.addEventListener("click", async () => {
 function setDebug(on) {
   debugToggle.checked = on;
   debugEl.hidden = !on;
-  debugScanId = null;  // fetch the report fresh on the next refresh
+  debugScanId = null;  // refetch next time
   localStorage.setItem(DEBUG_STORAGE_KEY, on ? "1" : "0");
 }
 
@@ -327,9 +327,9 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
 });
 
-// ---- Start --------------------------------------------------------------
+// ---- start --------------------------------------------------------------
 
 setDebug(localStorage.getItem(DEBUG_STORAGE_KEY) === "1");
-setShowNames(localStorage.getItem(NAMES_STORAGE_KEY) !== "0");  // on unless turned off
+setShowNames(localStorage.getItem(NAMES_STORAGE_KEY) !== "0");  // default on
 requestAnimationFrame(() => showPanel(PANEL.SCAN, false));
 refresh();

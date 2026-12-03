@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""The rig's control panel: a web page to trigger a scan and see the results.
+"""web control panel for the scanner
 
-A scan runs one actuator cycle, then reads the code off the label several times
-and records it once enough reads agree.
+scan = one actuator cycle, then read until enough reads agree
 
-Run on the Pi, from the repo root:   python3 main.py
-Then open on a phone:                http://<pi-ip-address>:<port from config.json>
+run on the pi from repo root:   python3 main.py
+open:                           http://<pi-ip>:<port from config.json>
 """
 
 from __future__ import annotations
@@ -31,7 +30,7 @@ log = logging.getLogger("main")
 
 
 class ScanController:
-    """Runs one scan at a time in the background and reports its progress."""
+    """runs one scan at a time in the background"""
 
     def __init__(self, config: Config, camera: Camera, actuator: LinearActuator,
                  history: DetectionHistory, names: NameBook) -> None:
@@ -45,12 +44,12 @@ class ScanController:
         self._thread: Optional[threading.Thread] = None
         self._busy = False
         self._status = "Ready"
-        self._current: Optional[Detection] = None  # result of the last scan since startup
+        self._current: Optional[Detection] = None  # last scan result
         self._scan_id = 0
-        self._attempts: list[ocr.Reading] = []  # reads from the latest scan, for debugging
+        self._attempts: list[ocr.Reading] = []  # latest scan reads, for debug
 
     def start_scan(self) -> bool:
-        """Start a scan in the background. Returns False if one is already running."""
+        """False if already running"""
         with self._lock:
             if self._busy:
                 return False
@@ -77,13 +76,13 @@ class ScanController:
         }
 
     def debug_report(self) -> dict:
-        """What every read in the latest scan analysed and what it found."""
+        """debug info for each read in latest scan"""
         cfg = self._config.reader
         with self._lock:
             scan_id, busy, attempts = self._scan_id, self._busy, list(self._attempts)
         return {
             "scan_id": scan_id,
-            "busy": busy,  # True means more attempts may still be added
+            "busy": busy,  # more attempts may still come in
             "settings": {
                 "threshold_block_px": cfg.threshold_block_px,
                 "threshold_offset": cfg.threshold_offset,
@@ -115,7 +114,7 @@ class ScanController:
         }
 
     def debug_image(self, scan_id: int, attempt: int) -> Optional[bytes]:
-        """PNG of exactly what one read analysed, or None if it's gone."""
+        """png for one read, None if gone"""
         with self._lock:
             if scan_id != self._scan_id or not 0 <= attempt < len(self._attempts):
                 return None
@@ -123,7 +122,7 @@ class ScanController:
         return ocr.encode_png(image)
 
     def clear_history(self) -> None:
-        """Delete the history, and the code on the Scan screen with it."""
+        """clear history + current result"""
         self._history.clear()
         with self._lock:
             self._current = None
@@ -131,7 +130,7 @@ class ScanController:
                 self._status = "Ready"
 
     def shutdown(self) -> None:
-        """Cancel any running scan and wait for the motor to stop."""
+        """cancel scan, wait for motor to stop"""
         self._cancel.set()
         if self._thread is not None:
             self._thread.join(timeout=2)
@@ -233,7 +232,7 @@ def create_app(config: Config, controller: ScanController, camera: Camera,
         return json_response({"version": names.version, "names": names.all()})
 
     def post_name(request: Request) -> Response:
-        """Body: {"code": "<ID>", "name": "<name>"}. A blank name removes it."""
+        """body: {"code": "<ID>", "name": "<name>"}, blank name removes"""
         try:
             data = request.json()
             code, name = data["code"], data.get("name") or ""
@@ -266,7 +265,7 @@ def main() -> None:
         history = DetectionHistory(config.history.file, config.history.max_entries)
         names = NameBook(config.names.file)
         controller = ScanController(config, camera, actuator, history, names)
-        stack.callback(controller.shutdown)  # runs first: stop the motor before closing hardware
+        stack.callback(controller.shutdown)  # runs first so motor stops before hw closes
 
         app = create_app(config, controller, camera, history, names)
         app.serve_until_interrupted(config.server.port)

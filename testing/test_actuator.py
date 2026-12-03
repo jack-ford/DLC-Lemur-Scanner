@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Hardware test: actuator and limit switch only, no camera.
-Press Enter to run one cycle; Ctrl+C to quit.
+"""actuator + limit switch test, no camera
+enter = one cycle, ctrl+c = quit
 
-Run on the Pi, from the repo root:   python3 -m testing.test_actuator
+run from repo root:   python3 -m testing.test_actuator
 """
 
 import logging

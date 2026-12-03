@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Hardware test: camera + code reader, no actuator. Re-reads the camera
-continuously and shows the live feed with each character boxed (green =
-matched the font, red = didn't), plus the ink mask the reader analysed.
+"""camera + ocr test, no actuator
+live feed with char boxes (green = match, red = no match) + ink mask
 
-Run on the Pi, from the repo root:   python3 -m testing.test_ocr
-Then open:                           http://<pi-ip-address>:<port from config.json>
+run from repo root:   python3 -m testing.test_ocr
+open:                 http://<pi-ip>:<port from config.json>
 """
 
 import logging
@@ -23,7 +22,7 @@ log = logging.getLogger("test_ocr")
 
 
 class ReaderPreview:
-    """Reads on a timer and publishes an annotated copy of the camera feed."""
+    """reads on a timer, publishes annotated feed"""
 
     def __init__(self, config: Config, camera: Camera, stop_event: threading.Event) -> None:
         self._config = config
