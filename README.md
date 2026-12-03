@@ -20,38 +20,6 @@ Our solution uses the Lemur Center's own Trovan LI-560 reader. The reader slots 
 - Keep out of the way of normal husbandry tasks
 - Be durable and easy to clean
 
-## Hardware
-
-![Prototype, left side](media/Final_Prototype_Straight.JPG)
-
-The enclosure is 3D-printed: a housing, a lid, an upper tray that holds the reader, a holder for the linear actuator, a presser that pushes the reader's scan button, and a battery holder. The models are in [`cad/`](cad).
-
-Inside the box:
-
-- **Raspberry Pi Zero 2 W** runs the scanner and hosts the web page.
-- **Linear actuator** with a motor driver and a limit switch, which presses the reader's button.
-- **Pi camera** pointed at the reader's screen.
-- **Trovan LI-560** reader, which reads the lemur's microchip.
-- **Battery**, in a holder that hangs outside the cage and connects to the box by a cable.
-
-### Wiring
-
-`actuator.pin_numbering` in `config.json` is `"physical"`, so pins are header positions (pin 1 = 3.3V, top-left). Set it to `"bcm"` to use GPIO numbers instead.
-
-| Signal | Physical pin | GPIO |
-| --- | --- | --- |
-| ENA (speed, PWM) | 12 | 18 |
-| IN1 (direction A) | 16 | 23 |
-| IN2 (direction B) | 18 | 24 |
-| Limit switch (to GND, internal pull-up) | 11 | 17 |
-
-## How a scan works
-
-1. The actuator extends until the limit switch closes, pressing the reader's button (error if not within `max_extend_seconds`).
-2. It waits `reverse_pause_seconds`, then retracts for `retract_seconds`.
-3. The camera reads fresh frames of the reader's screen until the same ID has been read `scan.required_matches` times, up to `scan.read_attempts` frames.
-4. The ID is saved to the history. Otherwise the page reports "Unsure" (some reads, but not enough agreeing) or "No code detected".
-
 ## Installation
 
 1. Lay the box flat with the top facing up.
@@ -73,6 +41,31 @@ The scanner starts by itself when the Pi powers on.
 
 Swipe right for the **Camera** (a live view of the reader's screen), or left for the **History** of past scans, newest first. Names are saved on the Pi, so they survive restarts and clearing the history.
 
+## Hardware
+
+![Prototype, left side](media/Final_Prototype_Straight.JPG)
+
+The enclosure is 3D-printed: a housing, a lid, an upper tray that holds the reader, a holder for the linear actuator, a presser that pushes the reader's scan button, and a battery holder. The models are in [`cad/`](cad).
+
+Inside the box:
+
+- **Raspberry Pi Zero 2 W** runs the scanner and hosts the web page.
+- **Linear actuator** with a motor driver and a limit switch, which presses the reader's button.
+- **Pi camera** pointed at the reader's screen.
+- **Trovan LI-560** reader, which reads the lemur's microchip.
+- **Battery**, in a holder that hangs outside the cage and connects to the box by a cable.
+
+## Software
+
+<p align="center">
+  <img src="media/Website_Main.PNG" alt="Scan screen" width="45%">
+  &nbsp;
+  <img src="media/Website_History.PNG" alt="History screen" width="45%">
+</p>
+
+The Pi runs a small web server that hosts the control page, so keepers can run a scan from any phone or computer on the network. It starts by itself when the box powers on.
+
+On each scan, the actuator presses the reader's button, and the camera reads the ID off the reader's screen. Off-the-shelf text recognition handled the reader's dot-matrix font poorly, so we wrote our own reader that matches each character's dots against the font. It only accepts an ID once several reads agree, and reports an unsure result rather than guessing. Each ID is saved to a history, along with any name a keeper gives it.
 
 ## Acknowledgments
 
