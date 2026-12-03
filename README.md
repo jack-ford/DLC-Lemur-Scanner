@@ -22,7 +22,7 @@ Our solution uses the Lemur Center's own Trovan LI-560 reader. The reader slots 
 
 ## Hardware
 
-![Prototype, left side](media/Final_Prototype_Left.JPG)
+![Prototype, left side](media/Final_Prototype_Straight.JPG)
 
 The enclosure is 3D-printed: a housing, a lid, an upper tray that holds the reader, a holder for the linear actuator, a presser that pushes the reader's scan button, and a battery holder. The models are in [`cad/`](cad).
 
