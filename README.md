@@ -2,7 +2,7 @@
 
 Lemur Scanner is a contact-free way for keepers at the Duke Lemur Center to identify which mouse lemur is in a training box. It was designed and built by Daniel Gonzalez, Jack Ford, Sujay Korada, Alishba Saddiq, and Lilly Lakireddy for EGR 101 at Duke University. A keeper taps **Scan** on their phone, and the box reads the lemur's implanted microchip and shows its ID and name.
 
-![Final prototype](media/Final_Prototype_Left.JPG)
+![Final prototype](media/Final_Prototype_Right.JPG)
 
 This repository holds the software that runs the scanner, the CAD files for the enclosure, and photos of the final prototype.
 
