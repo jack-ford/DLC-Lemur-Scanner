@@ -9,7 +9,7 @@ from typing import Optional
 
 from gpiozero import Button, DigitalOutputDevice, PWMOutputDevice
 
-from utils.config import ActuatorConfig
+from src.utils.config import ActuatorConfig
 
 log = logging.getLogger("actuator")
 

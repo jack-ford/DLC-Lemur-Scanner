@@ -3,7 +3,7 @@
 
 scan = one actuator cycle, then read until enough reads agree
 
-run on the pi from repo root:   python3 main.py
+run on the pi from repo root:   python3 -m src.main
 open:                           http://<pi-ip>:<port from config.json>
 """
 
@@ -17,14 +17,14 @@ from contextlib import ExitStack
 from http import HTTPStatus
 from typing import Optional
 
-from core import ocr
-from core.actuator import ActuatorError, LinearActuator
-from core.camera import Camera
-from core.history import Detection, DetectionHistory
-from core.names import MAX_NAME_LENGTH, NameBook
-from utils.config import Config, load_config
-from utils.log import setup_logging
-from utils.web import Request, Response, WebApp, json_response
+from src.core import ocr
+from src.core.actuator import ActuatorError, LinearActuator
+from src.core.camera import Camera
+from src.core.history import Detection, DetectionHistory
+from src.core.names import MAX_NAME_LENGTH, NameBook
+from src.utils.config import Config, load_config
+from src.utils.log import setup_logging
+from src.utils.web import Request, Response, WebApp, json_response
 
 log = logging.getLogger("main")
 

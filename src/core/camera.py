@@ -12,8 +12,8 @@ import numpy as np
 from libcamera import Transform
 from picamera2 import Picamera2
 
-from utils.config import CameraConfig
-from utils.web import FrameBuffer
+from src.utils.config import CameraConfig
+from src.utils.web import FrameBuffer
 
 log = logging.getLogger("camera")
 

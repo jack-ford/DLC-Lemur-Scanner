@@ -2,7 +2,7 @@
 """camera + ocr test, no actuator
 live feed with char boxes (green = match, red = no match) + ink mask
 
-run from repo root:   python3 -m testing.test_ocr
+run from repo root:   python3 -m src.testing.test_ocr
 open:                 http://<pi-ip>:<port from config.json>
 """
 
@@ -12,11 +12,11 @@ from typing import Optional
 
 import cv2
 
-from core import ocr
-from core.camera import Camera
-from utils.config import Config, load_config
-from utils.log import setup_logging
-from utils.web import FrameBuffer, WebApp
+from src.core import ocr
+from src.core.camera import Camera
+from src.utils.config import Config, load_config
+from src.utils.log import setup_logging
+from src.utils.web import FrameBuffer, WebApp
 
 log = logging.getLogger("test_ocr")
 

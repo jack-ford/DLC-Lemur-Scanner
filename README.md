@@ -32,7 +32,7 @@ Inside the box:
 - **Linear actuator** with a motor driver and a limit switch, which presses the reader's button.
 - **Pi camera** pointed at the reader's screen.
 - **Trovan LI-560** reader, which reads the lemur's microchip.
-- **Battery holder** for powering the box.
+- **Battery**, in a holder that hangs outside the cage and connects to the box by a cable.
 
 ### Wiring
 
@@ -52,87 +52,27 @@ Inside the box:
 3. The camera reads fresh frames of the reader's screen until the same ID has been read `scan.required_matches` times, up to `scan.read_attempts` frames.
 4. The ID is saved to the history. Otherwise the page reports "Unsure" (some reads, but not enough agreeing) or "No code detected".
 
-The sequence is in `ScanController._scan` in `main.py`.
+## Installation
 
-### Reading the screen
+1. Lay the box flat with the top facing up.
+2. Remove the lid and insert the scanner.
+3. Make sure the scanner fits snugly in the button shelf and that the lever arm rests on the button.
+4. Close the lid.
+5. Attach the scanner box by its L brackets above a tunnel entrance, using zip ties.
+6. Connect the cable and pass it through the cage wiring.
+7. Hang the battery holder outside the cage.
+8. Connect the battery and turn it on.
 
-The reader shows the ID as black 5×7 dot-matrix text, for example:
-
-```
-TROVAN UNIQUE
-0007A0CF1D
-```
-
-`core/ocr.py` reads it without Tesseract (which read this font right at most 1 time in 6). It thresholds the image against the local average so uneven lighting doesn't matter, joins each character's dots into a blob, levels any tilt, splits the blobs into characters, and matches each one's dots against 0–9 and A–F. A character only counts if it matches well **and** clearly beats the next-best match, so an ambiguous character becomes `?` instead of a guess. The first 10-character hex run is the ID.
-
-To tune it, tick **Debug** under the Scan button. After each scan it shows the image the reader analysed with every character boxed (green = matched, red = didn't), and each character's match scores. `python -m testing.test_ocr` shows the same thing continuously. The settings are in the `reader` section of `config.json`.
+The scanner starts by itself when the Pi powers on.
 
 ## Using the scanner
 
-On the Pi, from the repo root with the venv active:
+1. On a phone or computer on the same network, open `http://10.194.209.59:8000`.
+2. Tap **Scan**. The box presses the reader's button and shows the lemur's ID.
+3. To make lemurs easier to recognize, add a name to an ID with **Add name**. A named ID then shows its name in large text, with the ID underneath.
 
-```sh
-python main.py
-```
+Swipe right for the **Camera** (a live view of the reader's screen), or left for the **History** of past scans, newest first. Names are saved on the Pi, so they survive restarts and clearing the history.
 
-Then open `http://<pi-hostname>.local:8000` on a phone on the same network.
-
-- **Scan** (middle): the latest ID and a button to run a scan.
-- **Camera**: swipe right for the live view of the reader's screen.
-- **History**: swipe left for past scans, newest first.
-
-**Names.** Tick **Names** (under Debug) to show lemur names. A named ID shows its name in large text with the ID underneath. Use **Add name** / **Edit name** on the Scan screen or beside a History entry. Names are saved in `data/names.json`, so they survive restarts and clearing the history.
-
-## Repository structure
-
-```text
-EGR101/
-├── main.py       # The app: scan controller and web control panel
-├── config.json   # Every pin, timing and tuning value
-├── core/         # Camera, OCR, actuator, history and names
-├── utils/        # Config loading, logging and the small HTTP server
-├── static/       # Web pages, styles and scripts
-├── testing/      # Hardware tests, one per part
-├── cad/          # 3D models of the enclosure
-└── media/        # Photos of the final prototype
-```
-
-`data/history.json` and `data/names.json` are created on the Pi when first needed and are not in git.
-
-## Setup
-
-```sh
-sudo apt install -y --no-install-recommends git python3-venv python3-picamera2 \
-    python3-opencv python3-numpy python3-gpiozero python3-lgpio
-python3 -m venv --system-site-packages .venv
-source .venv/bin/activate
-```
-
-No pip packages are needed. `--system-site-packages` lets the venv use the camera, OpenCV and GPIO packages installed with apt.
-
-### Hardware tests
-
-Each part can be tested on its own. Run them with `-m` from the repo root, and stop `main.py` first, because only one program can use the camera and GPIO pins at a time.
-
-```sh
-python -m testing.test_camera     # live feed only
-python -m testing.test_ocr        # live feed with characters boxed, and what the reader sees
-python -m testing.test_actuator   # press Enter for one actuator cycle
-```
-
-## API
-
-| Method | Path | Returns |
-| --- | --- | --- |
-| `GET` | `/api/state` | `busy`, `status`, `current` detection, `history_version` |
-| `GET` | `/api/history` | `version` and `entries` (newest first) |
-| `POST` | `/api/history/clear` | Deletes the history |
-| `GET` | `/api/names` | `version` and `names` (ID → name) |
-| `POST` | `/api/names` | Body `{"code": "<ID>", "name": "<name>"}` sets a name; a blank name removes it |
-| `POST` | `/api/scan` | 202 when a scan starts, 409 if one is already running |
-| `GET` | `/api/debug` | Latest scan's reader settings and every read |
-| `GET` | `/api/debug/image?scan=<id>&attempt=<n>` | PNG of the image analysed on that read |
-| `GET` | `/stream.mjpg` | Live camera feed |
 
 ## Acknowledgments
 

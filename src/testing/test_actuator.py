@@ -2,14 +2,14 @@
 """actuator + limit switch test, no camera
 enter = one cycle, ctrl+c = quit
 
-run from repo root:   python3 -m testing.test_actuator
+run from repo root:   python3 -m src.testing.test_actuator
 """
 
 import logging
 
-from core.actuator import ActuatorError, LinearActuator
-from utils.config import load_config
-from utils.log import setup_logging
+from src.core.actuator import ActuatorError, LinearActuator
+from src.utils.config import load_config
+from src.utils.log import setup_logging
 
 log = logging.getLogger("test_actuator")
 

@@ -5,11 +5,11 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-# Filled in by service/install.sh
+# Filled in by src/service/install.sh
 User=@USER@
 WorkingDirectory=@REPO@
-ExecStart=@REPO@/.venv/bin/python main.py
-# main.py cleans up (stops the motor, closes the camera) on Ctrl+C, so stop it the same way
+ExecStart=@REPO@/.venv/bin/python -m src.main
+# src/main.py cleans up (stops the motor, closes the camera) on Ctrl+C, so stop it the same way
 KillSignal=SIGINT
 TimeoutStopSec=15
 Restart=on-failure

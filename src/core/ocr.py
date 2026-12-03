@@ -19,7 +19,7 @@ from typing import Optional
 import cv2
 import numpy as np
 
-from utils.config import ReaderConfig
+from src.utils.config import ReaderConfig
 
 # HD44780 rom patterns, top row first
 FONT = {
