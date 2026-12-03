@@ -67,6 +67,18 @@ The Pi runs a small web server that hosts the control page, so keepers can run a
 
 On each scan, the actuator presses the reader's button, and the camera reads the ID off the reader's screen. Off-the-shelf text recognition handled the reader's dot-matrix font poorly, so we wrote our own reader that matches each character's dots against the font. It only accepts an ID once several reads agree, and reports an unsure result rather than guessing. Each ID is saved to a history, along with any name a keeper gives it.
 
+## Testing
+
+We tested the prototype against each of our design criteria. It passed every test.
+
+| Design criterion | Target | Test | Result |
+| --- | --- | --- | --- |
+| Display accuracy | ≥90% ID scanning accuracy over 30 trials (10 per ID) | Read 30 known RFID IDs with the camera and compare the website's output with the original IDs | Passed |
+| Setup time | ≤10 min average over 5 trials | Time 5 non-expert trials from attaching the device to reaching scan-ready condition | Passed |
+| Speed of display | ≤15 s over 30 trials (10 per ID) | Time 30 trials from when the Pi reads an ID to when it appears on the website | Passed |
+| Prototype durability | 0 collisions, damage, unintended contact, or loss of function | Run the actuator for 20 cycles, then inspect internal parts for wear, movement, collisions, or failure | Passed |
+| Safety for users | 0 sharp edges, exposed moving parts, pinch points, cuts, or puncture hazards | Inspect the fully closed device 3 times for sharp edges, pinch points, exposed moving parts, or loose hardware | Passed |
+
 ## Acknowledgments
 
 Thank you to the keepers and staff of the Duke Lemur Center for the problem, their feedback, and the use of their Trovan reader. Thank you to our professors, TAs, engineering consults, and anybody else who has helped us in the process.
