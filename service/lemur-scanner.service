@@ -1,0 +1,20 @@
+[Unit]
+Description=Lemur Scanner web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Filled in by service/install.sh
+User=@USER@
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/.venv/bin/python main.py
+# main.py cleans up (stops the motor, closes the camera) on Ctrl+C, so stop it the same way
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
